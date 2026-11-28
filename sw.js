@@ -37,17 +37,17 @@ async function cacheClient(client,id,item){
 }
 async function precacheMonaco(client,id){
  const cache=await caches.open(MONACO_CACHE);
- const existing=await cache.keys();if(existing.length){send(client,{type:"MONACO_CACHE_DONE",id,count:existing.length,version:MONACO_VERSION});return;}
  try{
   const metadata=await fetch("https://data.jsdelivr.com/v1/package/npm/monaco-editor@"+MONACO_VERSION+"/flat",{cache:"no-cache"});
   if(!metadata.ok)throw new Error("Could not retrieve Monaco file manifest (HTTP "+metadata.status+").");
   const data=await metadata.json();
   const files=data.files.filter(f=>f.type==="file"&&f.name.startsWith("/min/vs/"));
   if(!files.length)throw new Error("The Monaco package manifest contained no AMD editor assets.");
+  const existing=await cache.keys();if(existing.length===files.length){send(client,{type:"MONACO_CACHE_DONE",id,count:existing.length,version:MONACO_VERSION});return;}
   let done=0,failed=[];
   const queue=files.slice();
   async function runner(){while(queue.length){const file=queue.shift();const relative=file.name.slice("/min/vs/".length);const localUrl=new URL(MONACO_PREFIX+relative,self.location.origin).href;const remoteUrl=MONACO_CDN+file.name;
-   try{const response=await fetch(remoteUrl);if(!response.ok)throw new Error("HTTP "+response.status);await cache.put(localUrl,response.clone());}
+   try{if(await cache.match(localUrl)){done++;continue;}const response=await fetch(remoteUrl);if(!response.ok)throw new Error("HTTP "+response.status);await cache.put(localUrl,response.clone());}
    catch(error){failed.push(file.name);}
    done++;if(done%10===0||done===files.length)send(client,{type:"MONACO_CACHE_PROGRESS",id,done,total:files.length,failed:failed.length});
   }}
