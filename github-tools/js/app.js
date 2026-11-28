@@ -1,0 +1,96 @@
+import {GitHubAPI} from "./github-api.js";
+import {loadMonaco, getEditor, setEditorFile, inferLanguage} from "./editor.js";
+import {initTerminal, log, runSnippet} from "./terminal.js";
+const $ = id => document.getElementById(id);
+let api = null, user = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
+const connectDialog = $("connect-dialog"), commitDialog = $("commit-dialog");
+function setNetwork() {
+  const online = navigator.onLine; $("network-state").className = "status-dot " + (online ? "online" : "offline");
+  $("network-label").textContent = online ? "Online" : "Offline"; $("overview-mode").textContent = online ? "Online" : "Offline";
+}
+window.addEventListener("online", setNetwork); window.addEventListener("offline", setNetwork); setNetwork();
+function view(name) {
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="view-"+name));
+  document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.view===name));
+  if(name==="editor") ensureEditor().catch(e=>log(e.message,"error"));
+}
+document.querySelectorAll(".nav").forEach(n=>n.addEventListener("click",()=>view(n.dataset.view)));
+document.querySelectorAll("[data-go]").forEach(n=>n.addEventListener("click",()=>view(n.dataset.go)));
+function openConnect(){ $("connect-error").textContent=""; connectDialog.showModal(); }
+$("connect-open").addEventListener("click",openConnect); $("overview-connect").addEventListener("click",openConnect);
+async function connect() {
+  const token=$("github-token").value.trim(); if(!token) return;
+  $("connect-submit").disabled=true; $("connect-error").textContent="Checking token…";
+  try {
+    const candidate=new GitHubAPI(token); const me=await candidate.me();
+    api=candidate; user=me; $("github-token").value=""; connectDialog.close();
+    $("connect-open").textContent=me.login; $("overview-connection").textContent=me.login;
+    log("Connected as @"+me.login,"success"); await loadRepos(); view("repositories");
+  } catch(e) { $("connect-error").textContent=e.message; }
+  finally {$("connect-submit").disabled=false;}
+}
+$("connect-form").addEventListener("submit",e=>{e.preventDefault();connect();});
+$("connect-form").querySelector('[value="cancel"]').addEventListener("click",()=>connectDialog.close());
+async function loadRepos(){
+  if(!api) return; $("repo-list").textContent="Loading repositories…";
+  try { repositories=await api.repos(); renderRepos(); log(`Loaded ${repositories.length} repositories.`,"success"); }
+  catch(e){$("repo-list").textContent=e.message;log(e.message,"error");}
+}
+function renderRepos(){
+  const filter=$("repo-filter").value.toLowerCase(); const list=$("repo-list"); list.replaceChildren();
+  const visible=repositories.filter(r=>(r.full_name+" "+(r.description||"")).toLowerCase().includes(filter));
+  if(!visible.length){list.className="repo-list empty-state";list.textContent="No matching repositories.";return;}
+  list.className="repo-list";
+  for(const repo of visible){
+    const card=document.createElement("article");card.className="repo-card";
+    const info=document.createElement("div");const name=document.createElement("b");name.textContent=repo.full_name;
+    const desc=document.createElement("p");desc.textContent=(repo.description||"No description") + " · "+repo.default_branch+" · "+(repo.private?"Private":"Public");
+    info.append(name,desc);const actions=document.createElement("div");actions.className="repo-actions";
+    const browse=document.createElement("button");browse.className="button secondary small";browse.textContent="Browse files";browse.addEventListener("click",()=>browseRepo(repo));
+    const open=document.createElement("button");open.className="button subtle small";open.textContent="GitHub ↗";open.addEventListener("click",()=>window.open(repo.html_url,"_blank","noopener"));
+    actions.append(browse,open);card.append(info,actions);list.append(card);
+  }
+}
+$("repo-filter").addEventListener("input",renderRepos);$("refresh-repos").addEventListener("click",loadRepos);
+async function browseRepo(repo){
+  if(!api)return;selectedRepo=repo;view("repositories");
+  let panel=document.getElementById("file-browser");if(!panel){panel=document.createElement("div");panel.id="file-browser";panel.className="file-tree";$("repo-list").after(panel);}
+  panel.textContent="Loading "+repo.full_name+"…";
+  try{const items=await api.contents(repo.owner.login,repo.name,"",repo.default_branch);panel.replaceChildren();
+    const heading=document.createElement("div");heading.className="file-row";heading.innerHTML="<b>📁 "+repo.full_name+"</b><small>"+repo.default_branch+"</small>";panel.append(heading);
+    for(const item of items){const row=document.createElement("div");row.className="file-row";row.style.paddingLeft="18px";const label=document.createElement("span");label.textContent=(item.type==="dir"?"📁 ":"📄 ")+item.name;const meta=document.createElement("small");meta.textContent=item.type==="dir"?"Folder":formatSize(item.size);row.append(label,meta);row.addEventListener("click",()=>item.type==="dir"?browseFolder(repo,item.path,panel):openFile(repo,item.path));panel.append(row);}
+  }catch(e){panel.textContent=e.message;log(e.message,"error");}
+}
+async function browseFolder(repo,path,panel){
+  try{const items=await api.contents(repo.owner.login,repo.name,path,repo.default_branch);panel.replaceChildren();const back=document.createElement("button");back.className="button subtle small";back.textContent="← Repository root";back.onclick=()=>browseRepo(repo);panel.append(back);
+    for(const item of items){const row=document.createElement("div");row.className="file-row";const label=document.createElement("span");label.textContent=(item.type==="dir"?"📁 ":"📄 ")+item.name;row.append(label);row.onclick=()=>item.type==="dir"?browseFolder(repo,item.path,panel):openFile(repo,item.path);panel.append(row);}
+  }catch(e){panel.textContent=e.message;}
+}
+function formatSize(n){return n<1024?n+" B":(n/1024).toFixed(1)+" KB";}
+async function ensureEditor(){const ed=await loadMonaco($("monaco-editor"),()=>{dirty=true;$("editor-message").textContent="Unsaved changes";$("save-file").disabled=!currentFile;});$("overview-editor").textContent="Ready";return ed;}
+async function openFile(repo,path){
+  try{const file=await api.file(repo.owner.login,repo.name,path,repo.default_branch);selectedRepo=repo;currentFile=path;currentSha=file.sha;dirty=false;
+    await ensureEditor();setEditorFile(file.text,inferLanguage(path),`inmemory://${repo.owner.login}/${repo.name}/${path}`);
+    $("editor-repo").textContent=repo.full_name;$("editor-path").textContent=path;$("editor-tab").textContent=path.split("/").pop();$("editor-language").textContent=inferLanguage(path);$("editor-message").textContent="Loaded from "+repo.default_branch;$("save-file").disabled=true;view("editor");log("Opened "+repo.full_name+"/"+path,"success");
+  }catch(e){log(e.message,"error");alert("Could not open file: "+e.message);}
+}
+$("save-file").addEventListener("click",()=>{if(!currentFile||!selectedRepo)return;$("commit-error").textContent="";commitDialog.showModal();});
+$("commit-form").addEventListener("submit",async e=>{
+ e.preventDefault();if(!api||!currentFile||!selectedRepo)return;$("commit-submit").disabled=true;$("commit-error").textContent="Committing…";
+ try{const branches=await api.branches(selectedRepo.owner.login,selectedRepo.name);const branch=branches.find(b=>b.name===selectedRepo.default_branch);const result=await api.saveFile(selectedRepo.owner.login,selectedRepo.name,currentFile,getEditor().getValue(),$("commit-message").value,selectedRepo.default_branch,currentSha);currentSha=result.content.sha;dirty=false;$("save-file").disabled=true;$("editor-message").textContent="Committed successfully";commitDialog.close();log("Committed "+currentFile+" to "+selectedRepo.default_branch,"success");}
+ catch(err){$("commit-error").textContent=err.message;log(err.message,"error");}
+ finally{$("commit-submit").disabled=false;}
+});
+$("run-snippet").addEventListener("click",()=>runSnippet($("console-input").value));$("console-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSnippet(e.target.value);}});
+initTerminal($("console-output"));
+window.addEventListener("error",e=>log(e.message+" ("+e.filename+":"+e.lineno+")","error"));
+window.addEventListener("unhandledrejection",e=>log("Unhandled promise rejection: "+(e.reason?.message||e.reason),"error"));
+async function setupServiceWorker(){
+ if(!("serviceWorker" in navigator)){ $("editor-cache-state").textContent="Service worker unavailable";return; }
+ try{const registration=await navigator.serviceWorker.register("./sw.js");await navigator.serviceWorker.ready;$("editor-cache-state").textContent="Offline cache enabled";log("Service worker active. Monaco offline precache will begin when supported.","success");}
+ catch(e){$("editor-cache-state").textContent="Offline cache unavailable";log("Service worker: "+e.message,"error");}
+}
+$("cache-editor").addEventListener("click",async()=>{try{const reg=await navigator.serviceWorker.ready;const worker=reg.active;if(!worker)throw new Error("Service worker is not active yet.");worker.postMessage({type:"PRECACHE_MONACO"});$("editor-cache-state").textContent="Caching Monaco…";log("Requested full Monaco editor and language asset cache.","success");}catch(e){log(e.message,"error");}});
+navigator.serviceWorker?.addEventListener("message",e=>{const d=e.data||{};if(d.type==="MONACO_CACHE_PROGRESS")$("editor-cache-state").textContent=`Caching editor ${d.done}/${d.total}`;if(d.type==="MONACO_CACHE_DONE"){$("editor-cache-state").textContent="Monaco cached offline";$("overview-editor").textContent="Offline ready";log(`Cached ${d.count} Monaco assets for offline use.`,"success");}if(d.type==="MONACO_CACHE_ERROR"){ $("editor-cache-state").textContent="Editor cache incomplete";log("Monaco cache: "+d.message,"error");}});
+setTimeout(setupServiceWorker,0);
+log("GX XK GitHub Toolkit initialized. Connect GitHub to begin.","success");
