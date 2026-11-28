@@ -3,7 +3,7 @@ const GX_SW_VERSION="2";
 const SHELL_CACHE="gx-launcher-shell-v"+GX_SW_VERSION;
 const MONACO_VERSION="0.52.2";
 const MONACO_CACHE="gx-monaco-"+MONACO_VERSION;
-const MONACO_PREFIX="/github-tools/vendor/monaco/";
+const MONACO_PREFIX="/github-tools/vendor/monaco/min/vs/";
 const MONACO_CDN="https://cdn.jsdelivr.net/npm/monaco-editor@"+MONACO_VERSION;
 const SHELL_URLS=[
  "./index.html","./github-tools.html","./github-tools/css/app.css",
@@ -37,6 +37,7 @@ async function cacheClient(client,id,item){
 }
 async function precacheMonaco(client,id){
  const cache=await caches.open(MONACO_CACHE);
+ const existing=await cache.keys();if(existing.length){send(client,{type:"MONACO_CACHE_DONE",id,count:existing.length,version:MONACO_VERSION});return;}
  try{
   const metadata=await fetch("https://data.jsdelivr.com/v1/package/npm/monaco-editor@"+MONACO_VERSION+"/flat",{cache:"no-cache"});
   if(!metadata.ok)throw new Error("Could not retrieve Monaco file manifest (HTTP "+metadata.status+").");
