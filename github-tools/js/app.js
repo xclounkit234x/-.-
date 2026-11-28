@@ -87,7 +87,7 @@ window.addEventListener("error",e=>log(e.message+" ("+e.filename+":"+e.lineno+")
 window.addEventListener("unhandledrejection",e=>log("Unhandled promise rejection: "+(e.reason?.message||e.reason),"error"));
 async function setupServiceWorker(){
  if(!("serviceWorker" in navigator)){ $("editor-cache-state").textContent="Service worker unavailable";return; }
- try{const registration=await navigator.serviceWorker.register("./sw.js");await navigator.serviceWorker.ready;$("editor-cache-state").textContent="Offline cache enabled";log("Service worker active. Monaco offline precache will begin when supported.","success");}
+ try{const registration=await navigator.serviceWorker.register("./sw.js");await navigator.serviceWorker.ready;$("editor-cache-state").textContent="Offline cache enabled";log("Service worker active. Preparing Monaco and all bundled language assets for offline use.","success");if(navigator.onLine){const worker=registration.active||navigator.serviceWorker.controller;if(worker)worker.postMessage({type:"PRECACHE_MONACO",id:"auto-"+Date.now()});}}
  catch(e){$("editor-cache-state").textContent="Offline cache unavailable";log("Service worker: "+e.message,"error");}
 }
 $("cache-editor").addEventListener("click",async()=>{try{const reg=await navigator.serviceWorker.ready;const worker=reg.active;if(!worker)throw new Error("Service worker is not active yet.");worker.postMessage({type:"PRECACHE_MONACO"});$("editor-cache-state").textContent="Caching Monaco…";log("Requested full Monaco editor and language asset cache.","success");}catch(e){log(e.message,"error");}});
