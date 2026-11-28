@@ -1,11 +1,10 @@
 const MONACO_VERSION = "0.52.2";
-const MONACO_BASE = `https://cdn.jsdelivr.net/npm/monaco-editor@${MONACO_VERSION}/min/vs`;
+const MONACO_BASE = new URL("../vendor/monaco/min/vs/", import.meta.url).href.replace(/\/$/, "");
 let editorInstance = null;
 let monacoPromise = null;
 export async function loadMonaco(container, onChange = () => {}) {
   if (editorInstance) return editorInstance;
   if (!monacoPromise) monacoPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector('script[data-monaco-loader]');
     const start = () => {
       if (!window.require) return reject(new Error("Monaco loader did not initialize."));
       window.MonacoEnvironment = {
@@ -15,7 +14,8 @@ export async function loadMonaco(container, onChange = () => {}) {
             label === "html" || label === "handlebars" || label === "razor" ? "language/html/htmlWorker.js" :
             label === "typescript" || label === "javascript" ? "language/typescript/tsWorker.js" :
             "editor/editor.worker.js";
-          const code = `importScripts("${MONACO_BASE}/${worker}");`;
+          const workerUrl = MONACO_BASE + "/" + worker;
+          const code = 'importScripts(' + JSON.stringify(workerUrl) + ');';
           return URL.createObjectURL(new Blob([code], {type:"text/javascript"}));
         }
       };
@@ -23,11 +23,10 @@ export async function loadMonaco(container, onChange = () => {}) {
       window.require(["vs/editor/editor.main"], () => resolve(window.monaco), reject);
     };
     if (window.require) return start();
-    if (existing) { existing.addEventListener("load", start, {once:true}); existing.addEventListener("error",()=>reject(new Error("Could not load Monaco loader.")),{once:true}); return; }
     const script = document.createElement("script");
     script.dataset.monacoLoader = "true";
     script.src = MONACO_BASE + "/loader.js";
-    script.onload = start; script.onerror = () => reject(new Error("Could not download Monaco. Connect once to cache the editor for offline use."));
+    script.onload = start; script.onerror = () => reject(new Error("Could not load Monaco. Connect once and choose Cache editor now."));
     document.head.appendChild(script);
   });
   const monaco = await monacoPromise;
