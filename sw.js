@@ -14,7 +14,7 @@ const SHELL_URLS=[
  "./settings.html","./skins.html","./offline.html","./offline-catalog.json","./manifest.webmanifest","./sw.js","./styles.css"
 ];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(SHELL_CACHE);await cache.addAll(SHELL_URLS);await self.skipWaiting();})()));
-self.addEventListener("activate",event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith("gx-launcher-shell-")&&k!==SHELL_CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
+self.addEventListener("activate",event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>(k.startsWith("gx-launcher-shell-")&&k!==SHELL_CACHE)||(k.startsWith("gx-monaco-")&&k!==MONACO_CACHE)).map(k=>caches.delete(k)));await self.clients.claim();})()));
 function send(client,data){if(client&&client.postMessage)client.postMessage(data);}
 function clientCacheName(folder){return "gx-client-"+encodeURIComponent(folder);}
 async function cacheClient(client,id,item){
