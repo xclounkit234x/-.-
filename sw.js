@@ -1,89 +1,17 @@
-/* GX Launcher Offline Service Worker — shell cache + explicit client caches */
-const GX_SW_VERSION="1";
+/* GX Launcher service worker — shell + offline clients + complete Monaco AMD bundle cache */
+const GX_SW_VERSION="2";
 const SHELL_CACHE="gx-launcher-shell-v"+GX_SW_VERSION;
+const MONACO_VERSION="0.52.2";
+const MONACO_CACHE="gx-monaco-"+MONACO_VERSION;
+const MONACO_PREFIX="/github-tools/vendor/monaco/";
+const MONACO_CDN="https://cdn.jsdelivr.net/npm/monaco-editor@"+MONACO_VERSION;
 const SHELL_URLS=[
-  "./chat.html",
-  "./clients.html",
-  "./downloads-data.js",
-  "./downloads.html",
-  "./googledbdd75b9eef310d4.html",
-  "./index.html",
-  "./mods.html",
-  "./mods/AutoFish/mod.js",
-  "./mods/AutoRespawn/mod.js",
-  "./mods/Autoclicker/mod.js",
-  "./mods/Blink/mod.js",
-  "./mods/Blur/mod.js",
-  "./mods/ChatCommands/mod.js",
-  "./mods/ChatShortcuts/mod.js",
-  "./mods/Duck/mod.js",
-  "./mods/FasterMinecarts/mod.js",
-  "./mods/FreshEaglerUI/mod.js",
-  "./mods/Fullbright/mod.js",
-  "./mods/GrappleHook/mod.js",
-  "./mods/Jetpack/mod.js",
-  "./mods/JumpBoost/mod.js",
-  "./mods/Music/mod.js",
-  "./mods/NoFall/mod.js",
-  "./mods/NoParticles/mod.js",
-  "./mods/PlayerVision/mod.js",
-  "./mods/Recipe/mod.js",
-  "./mods/SemiAutoLogin/mod.js",
-  "./mods/Speed/mod.js",
-  "./mods/StatsHud/mod.js",
-  "./mods/VeinMiner/mod.js",
-  "./mods/WayPoint/mod.js",
-  "./mods/WorldEdit/mod.js",
-  "./mods/Xray/mod.js",
-  "./news.html",
-  "./resources/clientphoto.png",
-  "./resources/clients.png",
-  "./resources/fixed2.png",
-  "./resources/icon.png",
-  "./resources/main.png",
-  "./resources/mods.png",
-  "./resources/news-icon.png",
-  "./resources/otherclients.png",
-  "./script.js",
-  "./servers.html",
-  "./settings.html",
-  "./skins.html",
-  "./skins/Asesino_5191.png",
-  "./skins/B0RAA.png",
-  "./skins/DaquavisMC.png",
-  "./skins/DarkSeaj.png",
-  "./skins/Derp.png",
-  "./skins/DrDonutt.png",
-  "./skins/DrLapss.png",
-  "./skins/FloppyFish999.png",
-  "./skins/GeorgeNotFound.png",
-  "./skins/GyunnnaX.png",
-  "./skins/Its_M1me.png",
-  "./skins/ItzDidoo.png",
-  "./skins/LeeKeyBum173474.png",
-  "./skins/Nurkkajussi.png",
-  "./skins/Peter.png",
-  "./skins/Rainbow Steve.png",
-  "./skins/SpookyGod_MC.png",
-  "./skins/Technoblade.png",
-  "./skins/Troll.png",
-  "./skins/Wemmbu.png",
-  "./skins/Zyn3r.png",
-  "./skins/e__s.png",
-  "./skins/hantnor.png",
-  "./skins/huskdet.png",
-  "./skins/ikceldeis.png",
-  "./skins/jon.png",
-  "./skins/koipx.png",
-  "./skins/rgb.png",
-  "./skins/void.png",
-  "./skins/zJoaoSkills.png",
-  "./styles.css",
-  "./wisp-bundle.js",
-  "./offline.html",
-  "./offline-catalog.json",
-  "./manifest.webmanifest",
-  "./sw.js"
+ "./index.html","./github-tools.html","./github-tools/css/app.css",
+ "./github-tools/js/app.js","./github-tools/js/editor.js","./github-tools/js/github-api.js","./github-tools/js/terminal.js",
+ "./chat.html","./clients.html","./downloads-data.js","./downloads.html","./mods.html","./news.html",
+ "./resources/clientphoto.png","./resources/clients.png","./resources/fixed2.png","./resources/icon.png","./resources/main.png",
+ "./resources/mods.png","./resources/news-icon.png","./resources/otherclients.png","./script.js","./servers.html",
+ "./settings.html","./skins.html","./offline.html","./offline-catalog.json","./manifest.webmanifest","./sw.js","./styles.css"
 ];
 self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(SHELL_CACHE);await cache.addAll(SHELL_URLS);await self.skipWaiting();})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith("gx-launcher-shell-")&&k!==SHELL_CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
@@ -102,20 +30,50 @@ async function cacheClient(client,id,item){
    if(!response.ok)throw new Error("Download failed for "+file+" (HTTP "+response.status+").");
    await temp.put(request,response.clone());done++;send(client,{type:"CLIENT_PROGRESS",id,folder,done,total:paths.length,file});
   }
-  const finalName=clientCacheName(folder);await caches.delete(finalName);const finalCache=await caches.open(finalName);
+  const finalName=clientCacheName(folder);const finalCache=await caches.open(finalName);
   for(const request of await temp.keys()){const response=await temp.match(request);if(response)await finalCache.put(request,response);}
   await caches.delete(tempName);send(client,{type:"CLIENT_DONE",id,folder,done,total:paths.length});
  }catch(error){await caches.delete(tempName);send(client,{type:"CLIENT_ERROR",id,folder,message:error&&error.message?error.message:String(error),done,total:paths.length});}
+}
+async function precacheMonaco(client,id){
+ const cache=await caches.open(MONACO_CACHE);
+ try{
+  const metadata=await fetch("https://data.jsdelivr.com/v1/package/npm/monaco-editor@"+MONACO_VERSION+"/flat",{cache:"no-cache"});
+  if(!metadata.ok)throw new Error("Could not retrieve Monaco file manifest (HTTP "+metadata.status+").");
+  const data=await metadata.json();
+  const files=data.files.filter(f=>f.type==="file"&&f.name.startsWith("/min/vs/"));
+  if(!files.length)throw new Error("The Monaco package manifest contained no AMD editor assets.");
+  let done=0,failed=[];
+  const queue=files.slice();
+  async function runner(){while(queue.length){const file=queue.shift();const relative=file.name.slice("/min/vs/".length);const localUrl=new URL(MONACO_PREFIX+relative,self.location.origin).href;const remoteUrl=MONACO_CDN+file.name;
+   try{const response=await fetch(remoteUrl);if(!response.ok)throw new Error("HTTP "+response.status);await cache.put(localUrl,response.clone());}
+   catch(error){failed.push(file.name);}
+   done++;if(done%10===0||done===files.length)send(client,{type:"MONACO_CACHE_PROGRESS",id,done,total:files.length,failed:failed.length});
+  }}
+  await Promise.all(Array.from({length:6},runner));
+  if(failed.length)throw new Error(failed.length+" of "+files.length+" Monaco files failed to cache. Retry while online.");
+  send(client,{type:"MONACO_CACHE_DONE",id,count:done,version:MONACO_VERSION});
+ }catch(error){send(client,{type:"MONACO_CACHE_ERROR",id,message:error.message||String(error)});}
 }
 self.addEventListener("message",event=>{
  const data=event.data||{};const source=event.source;
  if(data.type==="PREPARE_SHELL")event.waitUntil((async()=>{try{const cache=await caches.open(SHELL_CACHE);await cache.addAll(SHELL_URLS);send(source,{type:"SHELL_READY",id:data.id,count:SHELL_URLS.length});}catch(error){send(source,{type:"SHELL_ERROR",id:data.id,message:error.message||String(error)});}})());
  if(data.type==="CACHE_CLIENT")event.waitUntil(cacheClient(source,data.id,data.client||{}));
  if(data.type==="CLEAR_CLIENT")event.waitUntil((async()=>{const folder=String(data.folder||"");const removed=await caches.delete(clientCacheName(folder));send(source,{type:"CLIENT_CLEARED",id:data.id,folder,removed});})());
- if(data.type==="GET_STATUS")event.waitUntil((async()=>{const keys=await caches.keys();send(source,{type:"STATUS",id:data.id,shellReady:keys.includes(SHELL_CACHE),cachedClients:keys.filter(k=>k.startsWith("gx-client-")).map(k=>k.slice("gx-client-".length))});})());
+ if(data.type==="PRECACHE_MONACO")event.waitUntil(precacheMonaco(source,data.id));
+ if(data.type==="GET_STATUS")event.waitUntil((async()=>{const keys=await caches.keys();send(source,{type:"STATUS",id:data.id,shellReady:keys.includes(SHELL_CACHE),monacoReady:keys.includes(MONACO_CACHE),cachedClients:keys.filter(k=>k.startsWith("gx-client-")).map(k=>k.slice("gx-client-".length))});})());
 });
 self.addEventListener("fetch",event=>{
- const request=event.request;if(request.method!=="GET")return;const url=new URL(request.url);if(url.origin!==self.location.origin)return;
+ const request=event.request;if(request.method!=="GET")return;const url=new URL(request.url);
+ if(url.origin===self.location.origin&&url.pathname.includes(MONACO_PREFIX)){
+  event.respondWith((async()=>{const cache=await caches.open(MONACO_CACHE);const cached=await cache.match(request);if(cached)return cached;
+   const relative=url.pathname.slice(url.pathname.indexOf(MONACO_PREFIX)+MONACO_PREFIX.length);
+   const remote=MONACO_CDN+"/min/vs/"+relative;
+   try{const response=await fetch(remote);if(response.ok)await cache.put(request,response.clone());return response;}
+   catch(_){return new Response("Monaco asset is not cached yet. Reconnect and choose Cache editor now.",{status:503,headers:{"Content-Type":"text/plain;charset=utf-8"}});}
+  })());return;
+ }
+ if(url.origin!==self.location.origin)return;
  if(request.mode==="navigate"){event.respondWith((async()=>{try{const response=await fetch(request);if(response&&response.ok){const cache=await caches.open(SHELL_CACHE);cache.put(request,response.clone()).catch(()=>{});}return response;}catch(_){const cached=await caches.match(request);if(cached)return cached;const fallback=await caches.match(new URL("index.html",self.registration.scope).href);if(fallback)return fallback;return new Response("GX Launcher is offline and this page has not been cached yet.",{status:503,headers:{"Content-Type":"text/plain;charset=utf-8"}});}})());return;}
  event.respondWith((async()=>{const cached=await caches.match(request);if(cached)return cached;try{return await fetch(request);}catch(_){return new Response("This resource is not available offline.",{status:503,headers:{"Content-Type":"text/plain;charset=utf-8"}});}})());
 });
