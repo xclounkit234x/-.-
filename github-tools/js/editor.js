@@ -1,5 +1,6 @@
 const MONACO_VERSION = "0.52.2";
-const MONACO_BASE = new URL("../vendor/monaco/min/vs/", import.meta.url).href.replace(/\/$/, "");
+const MONACO_ROOT = new URL("../vendor/monaco/min/", import.meta.url).href;
+const MONACO_BASE = MONACO_ROOT + "vs";
 let editorInstance = null;
 let monacoPromise = null;
 export async function loadMonaco(container, onChange = () => {}) {
@@ -10,7 +11,7 @@ export async function loadMonaco(container, onChange = () => {}) {
       window.MonacoEnvironment = {
         getWorkerUrl: () => {
           const workerMain = MONACO_BASE + "/base/worker/workerMain.js";
-          const code = "self.MonacoEnvironment = { baseUrl: " + JSON.stringify(MONACO_BASE) + " }; importScripts(" + JSON.stringify(workerMain) + ");";
+          const code = "self.MonacoEnvironment = { baseUrl: " + JSON.stringify(MONACO_ROOT) + " }; importScripts(" + JSON.stringify(workerMain) + ");";
           return URL.createObjectURL(new Blob([code], {type:"text/javascript"}));
         }
       };
