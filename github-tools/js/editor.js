@@ -8,14 +8,9 @@ export async function loadMonaco(container, onChange = () => {}) {
     const start = () => {
       if (!window.require) return reject(new Error("Monaco loader did not initialize."));
       window.MonacoEnvironment = {
-        getWorkerUrl: (_moduleId, label) => {
-          const worker = label === "json" ? "language/json/jsonWorker.js" :
-            label === "css" || label === "scss" || label === "less" ? "language/css/cssWorker.js" :
-            label === "html" || label === "handlebars" || label === "razor" ? "language/html/htmlWorker.js" :
-            label === "typescript" || label === "javascript" ? "language/typescript/tsWorker.js" :
-            "editor/editor.worker.js";
-          const workerUrl = MONACO_BASE + "/" + worker;
-          const code = 'importScripts(' + JSON.stringify(workerUrl) + ');';
+        getWorkerUrl: () => {
+          const workerMain = MONACO_BASE + "/base/worker/workerMain.js";
+          const code = "self.MonacoEnvironment = { baseUrl: " + JSON.stringify(MONACO_BASE) + " }; importScripts(" + JSON.stringify(workerMain) + ");";
           return URL.createObjectURL(new Blob([code], {type:"text/javascript"}));
         }
       };
