@@ -103,24 +103,38 @@ consoleInput?.addEventListener("click",syncConsoleEditor);
 consoleInput?.addEventListener("keyup",syncConsoleEditor);
 consoleInput?.addEventListener("scroll",()=>{consoleHighlight.scrollTop=consoleInput.scrollTop;consoleHighlight.scrollLeft=consoleInput.scrollLeft;consoleGutter.scrollTop=consoleInput.scrollTop;});
 consoleInput?.addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSnippet(e.target.value);return;}
+  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();activateConsoleTab("console");runSnippet(e.target.value);return;}
   if(e.key==="Tab"){e.preventDefault();const start=e.target.selectionStart,end=e.target.selectionEnd,value=e.target.value;e.target.value=value.slice(0,start)+"  "+value.slice(end);e.target.selectionStart=e.target.selectionEnd=start+2;syncConsoleEditor();}
 });
-$("run-snippet").addEventListener("click",()=>runSnippet(consoleInput.value));
+$("run-snippet").addEventListener("click",()=>{activateConsoleTab("console");runSnippet(consoleInput.value);});
 $("console-clear")?.addEventListener("click",clearConsole);
 $("console-history")?.addEventListener("click",()=>{
   const panel=$("console-history-panel");panel.hidden=!panel.hidden;
   if(!panel.hidden){panel.replaceChildren();const items=getExecutionHistory().slice().reverse();if(!items.length){panel.textContent="No executions yet.";return;}for(const item of items){const button=document.createElement("button");button.className="gx-history-item";button.textContent="#"+item.id+" · "+item.time+" · "+item.source.slice(0,180);button.onclick=()=>{consoleInput.value=item.source;syncConsoleEditor();consoleInput.focus();};panel.append(button);}}
 });
-document.querySelectorAll("[data-console-tab]").forEach(button=>button.addEventListener("click",()=>{
-  document.querySelectorAll("[data-console-tab]").forEach(x=>x.classList.toggle("active",x===button));
+let savedConsoleView=null, activeConsoleTab="console";
+function activateConsoleTab(tab){
+  const button=document.querySelector('[data-console-tab="'+tab+'"]');
+  if(!button)return;
+  if(activeConsoleTab==="console"&&tab!=="console"){
+    savedConsoleView=document.createDocumentFragment();
+    while($("console-output").firstChild)savedConsoleView.append($("console-output").firstChild);
+  }
+  document.querySelectorAll("[data-console-tab]").forEach(x=>x.classList.toggle("active",x.dataset.consoleTab===tab));
   clearConsole();
-  const tab=button.dataset.consoleTab;
-  if(tab==="network"){const items=getNetworkHistory();renderArguments(items.length?items:[{message:"No fetch or XHR requests captured yet. Requests made after the console initializes appear here."}],"network");}
-  else if(tab==="errors"){const items=getErrorHistory();renderArguments(items.length?items:[{message:"No runtime errors captured."}],"error");}
-  else if(tab==="environment"){renderArguments([{userAgent:navigator.userAgent,platform:navigator.platform,language:navigator.language,languages:navigator.languages,online:navigator.onLine,secureContext:isSecureContext,cookieEnabled:navigator.cookieEnabled,storage:navigator.storage?{estimate:"navigator.storage.estimate() available",persist:"navigator.storage.persist() available"}:"unavailable",viewport:{width:innerWidth,height:innerHeight,devicePixelRatio},location:location.href,serviceWorker:"serviceWorker" in navigator,performance:{timeOrigin:performance.timeOrigin,now:performance.now()}}],"info");}
-  else {log("Console view selected. JavaScript context persists for this page session.","success");}
-}));
+  activeConsoleTab=tab;
+  if(tab==="console"){
+    if(savedConsoleView){$("console-output").append(savedConsoleView);savedConsoleView=null;}
+    else log("Console view selected. JavaScript context persists for this page session.","success");
+  }else if(tab==="network"){
+    const items=getNetworkHistory();renderArguments(items.length?items:[{message:"No fetch or XHR requests captured yet. Requests made after the console initializes appear here."}],"network");
+  }else if(tab==="errors"){
+    const items=getErrorHistory();renderArguments(items.length?items:[{message:"No runtime errors captured."}],"error");
+  }else if(tab==="environment"){
+    renderArguments([{userAgent:navigator.userAgent,platform:navigator.platform,language:navigator.language,languages:navigator.languages,online:navigator.onLine,secureContext:isSecureContext,cookieEnabled:navigator.cookieEnabled,storage:navigator.storage?{estimate:"navigator.storage.estimate() available",persist:"navigator.storage.persist() available"}:"unavailable",viewport:{width:innerWidth,height:innerHeight,devicePixelRatio},location:location.href,serviceWorker:"serviceWorker" in navigator,performance:{timeOrigin:performance.timeOrigin,now:performance.now()}}],"info");
+  }
+}
+document.querySelectorAll("[data-console-tab]").forEach(button=>button.addEventListener("click",()=>activateConsoleTab(button.dataset.consoleTab)));
 syncConsoleEditor();
 initTerminal($("console-output"));
 function downloadBlob(name,blob){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
