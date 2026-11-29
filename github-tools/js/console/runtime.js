@@ -31,7 +31,7 @@ function installErrorCapture() {
   window.addEventListener("unhandledrejection",event=>{
     const record = {type:"unhandledrejection", reason:event.reason, time:new Date().toISOString()};
     errors.push(record);
-    appendNode(renderArguments([record],"error"),"error");
+    renderArguments([record],"error");
   });
 }
 function installNetworkCapture() {
@@ -121,7 +121,7 @@ export async function runSnippet(source) {
     const meta = document.createElement("div"); meta.textContent = "Execution #" + id + " · " + elapsed + " ms";
     const stack = document.createElement("pre"); stack.textContent = error.stack || String(error);
     const locationMatch=(error.stack||"").match(/<anonymous>:(\d+):(\d+)/);
-    if(locationMatch){const lineNumber=Math.max(1,Number(locationMatch[1])-2),column=Number(locationMatch[2]);const lines=input.split("\n");const frame=document.createElement("pre");frame.className="gx-error-frame";frame.textContent=lines.map((line,index)=>(index+1===lineNumber?"❯ ":"  ")+(index+1)+ " │ "+line+(index+1===lineNumber?"\n    │ "+ " ".repeat(Math.max(0,column-1))+"^ error here":"")).join("\n");panel.append(frame);}
+    if(locationMatch){const lineNumber=Math.max(1,Number(locationMatch[1])-1),column=Number(locationMatch[2]);const lines=input.split("\n");const frame=document.createElement("pre");frame.className="gx-error-frame";frame.textContent=lines.map((line,index)=>(index+1===lineNumber?"❯ ":"  ")+(index+1)+ " │ "+line+(index+1===lineNumber?"\n    │ "+ " ".repeat(Math.max(0,column-1))+"^ error here":"")).join("\n");panel.append(frame);}
     panel.append(title,meta,stack);
     appendNode(panel,"error");
     errors.push({type:"snippet",id,error,time:new Date().toISOString()});
