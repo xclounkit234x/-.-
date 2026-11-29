@@ -2,7 +2,8 @@ import {initLargeFileUploader} from "./large-file-uploader.js";
 import {GitHubAPI} from "./github-api.js";
 import {unzip,zipFiles} from "./zip-utils.js";
 import {loadMonaco, getEditor, setEditorFile, inferLanguage} from "./editor.js";
-import {initTerminal, log, runSnippet} from "./terminal.js";
+import {initTerminal, log, runSnippet, getNetworkHistory, getErrorHistory, getExecutionHistory, clearConsole, renderArguments} from "./terminal.js";
+import {highlightJavaScript} from "./console/highlight.js";
 import {vaultExists,createVault,unlockVault,lockVault,isVaultUnlocked,saveVaultToken,listVaultTokens,readVaultToken,deleteVaultToken,clearVault,exportVaultBackup,importVaultBackup} from "./token-vault.js";
 const $ = id => document.getElementById(id);
 let api = null, user = null, activeToken = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
@@ -86,7 +87,41 @@ $("commit-form").addEventListener("submit",async e=>{
  catch(err){$("commit-error").textContent=err.message;log(err.message,"error");}
  finally{$("commit-submit").disabled=false;}
 });
-$("run-snippet").addEventListener("click",()=>runSnippet($("console-input").value));$("console-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSnippet(e.target.value);}});
+const consoleInput=$("console-input"), consoleHighlight=$("console-highlight"), consoleGutter=$("console-gutter");
+function syncConsoleEditor(){
+  if(!consoleInput||!consoleHighlight)return;
+  const source=consoleInput.value;
+  consoleHighlight.replaceChildren(highlightJavaScript(source+"\\n"));
+  consoleHighlight.scrollTop=consoleInput.scrollTop;consoleHighlight.scrollLeft=consoleInput.scrollLeft;
+  const lines=Math.max(1,source.split("\\n").length);
+  consoleGutter.textContent=Array.from({length:lines},(_,i)=>i+1).join("\\n");
+  const before=source.slice(0,consoleInput.selectionStart).split("\\n");
+  $("console-cursor").textContent="Ln "+before.length+" · Col "+(before[before.length-1].length+1);
+}
+consoleInput?.addEventListener("input",syncConsoleEditor);
+consoleInput?.addEventListener("click",syncConsoleEditor);
+consoleInput?.addEventListener("keyup",syncConsoleEditor);
+consoleInput?.addEventListener("scroll",()=>{consoleHighlight.scrollTop=consoleInput.scrollTop;consoleHighlight.scrollLeft=consoleInput.scrollLeft;consoleGutter.scrollTop=consoleInput.scrollTop;});
+consoleInput?.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSnippet(e.target.value);return;}
+  if(e.key==="Tab"){e.preventDefault();const start=e.target.selectionStart,end=e.target.selectionEnd,value=e.target.value;e.target.value=value.slice(0,start)+"  "+value.slice(end);e.target.selectionStart=e.target.selectionEnd=start+2;syncConsoleEditor();}
+});
+$("run-snippet").addEventListener("click",()=>runSnippet(consoleInput.value));
+$("console-clear")?.addEventListener("click",clearConsole);
+$("console-history")?.addEventListener("click",()=>{
+  const panel=$("console-history-panel");panel.hidden=!panel.hidden;
+  if(!panel.hidden){panel.replaceChildren();const items=getExecutionHistory().slice().reverse();if(!items.length){panel.textContent="No executions yet.";return;}for(const item of items){const button=document.createElement("button");button.className="gx-history-item";button.textContent="#"+item.id+" · "+item.time+" · "+item.source.slice(0,180);button.onclick=()=>{consoleInput.value=item.source;syncConsoleEditor();consoleInput.focus();};panel.append(button);}}
+});
+document.querySelectorAll("[data-console-tab]").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelectorAll("[data-console-tab]").forEach(x=>x.classList.toggle("active",x===button));
+  clearConsole();
+  const tab=button.dataset.consoleTab;
+  if(tab==="network"){const items=getNetworkHistory();renderArguments(items.length?items:[{message:"No fetch requests captured yet. Requests made after the console initializes appear here."}],"network");}
+  else if(tab==="errors"){const items=getErrorHistory();renderArguments(items.length?items:[{message:"No runtime errors captured."}],"error");}
+  else if(tab==="environment"){renderArguments([{userAgent:navigator.userAgent,platform:navigator.platform,language:navigator.language,languages:navigator.languages,online:navigator.onLine,secureContext:isSecureContext,cookieEnabled:navigator.cookieEnabled,storage:navigator.storage?{estimate:"navigator.storage.estimate() available",persist:"navigator.storage.persist() available"}:"unavailable",viewport:{width:innerWidth,height:innerHeight,devicePixelRatio},location:location.href,serviceWorker:"serviceWorker" in navigator,performance:{timeOrigin:performance.timeOrigin,now:performance.now()}}],"info");}
+  else {log("Console view selected. JavaScript context persists for this page session.","success");}
+}));
+syncConsoleEditor();
 initTerminal($("console-output"));
 function downloadBlob(name,blob){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 function cleanRepoPath(p){p=String(p).split(String.fromCharCode(92)).join("/");while(p.startsWith("/"))p=p.slice(1);const parts=p.split("/");if(!p||parts.some(x=>!x||x==="."||x===".."))throw Error("Invalid repository path.");return parts.join("/");}
@@ -106,6 +141,14 @@ window.GXToolkit=Object.freeze({
  refreshFiles:()=>selectedRepo?browseRepo(selectedRepo):Promise.reject(new Error("No repository selected.")),
  uploadFiles:files=>uploadBatch(Array.from(files||[])),
  exportFolder:(path="")=>selectedRepo?exportFolder(selectedRepo,path):Promise.reject(new Error("No repository selected."))
+});
+window.GX=Object.freeze({
+ inspect:value=>{renderArguments([value],"inspect");return value;},
+ network:Object.freeze({history:()=>getNetworkHistory(),lastRequest:()=>getNetworkHistory().at(-1)||null}),
+ errors:Object.freeze({history:()=>getErrorHistory()}),
+ executions:()=>getExecutionHistory(),
+ environment:()=>({userAgent:navigator.userAgent,language:navigator.language,online:navigator.onLine,location:location.href,viewport:{width:innerWidth,height:innerHeight}}),
+ performance:Object.freeze({snapshot:()=>({timeOrigin:performance.timeOrigin,now:performance.now(),memory:performance.memory||null,resources:performance.getEntriesByType("resource").slice(-100)})})
 });
 async function exportFolder(repo,path){const all=[];let totalBytes=0;async function walk(folder){const items=await api.contents(repo.owner.login,repo.name,folder,repo.default_branch);for(const item of items){if(item.type==="dir")await walk(item.path);else if(item.type==="file"){const blob=await api.rawBlob(repo.owner.login,repo.name,item.path,repo.default_branch);totalBytes+=blob.size;if(totalBytes>500*1024*1024)throw Error("Folder ZIP export is limited to 500 MiB to protect browser memory.");all.push({name:item.path.slice(path?path.length+1:0),blob});log("Added to ZIP: "+item.path,"muted");}}}await walk(path);if(!all.length)throw Error("Folder is empty.");const archive=await zipFiles(all);downloadBlob((path.split("/").pop()||repo.name)+".zip",archive);log("Exported "+all.length+" files as ZIP.","success");}
 
