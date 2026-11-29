@@ -2,7 +2,7 @@ import {GitHubAPI} from "./github-api.js";
 import {unzip,zipFiles} from "./zip-utils.js";
 import {loadMonaco, getEditor, setEditorFile, inferLanguage} from "./editor.js";
 import {initTerminal, log, runSnippet} from "./terminal.js";
-import {vaultExists,createVault,unlockVault,lockVault,isVaultUnlocked,saveVaultToken,listVaultTokens,readVaultToken,deleteVaultToken,clearVault} from "./token-vault.js";
+import {vaultExists,createVault,unlockVault,lockVault,isVaultUnlocked,saveVaultToken,listVaultTokens,readVaultToken,deleteVaultToken,clearVault,exportVaultBackup,importVaultBackup} from "./token-vault.js";
 const $ = id => document.getElementById(id);
 let api = null, user = null, activeToken = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
 const connectDialog = $("connect-dialog"), commitDialog = $("commit-dialog");
@@ -109,6 +109,9 @@ $("vault-create").onclick=async()=>{try{await createVault($("vault-password").va
 $("vault-unlock").onclick=async()=>{try{await unlockVault($("vault-password").value);$("vault-password").value="";$("vault-message").textContent="Vault unlocked.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
 $("vault-lock").onclick=()=>{lockVault();$("vault-message").textContent="Vault locked.";renderVault();};
 $("vault-save-current").onclick=async()=>{try{if(!activeToken||!user)throw Error("Connect a GitHub account first.");await saveVaultToken(activeToken,user.login,$("vault-label").value.trim()||user.login);$("vault-label").value="";$("vault-message").textContent="Token encrypted and saved.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
+$("vault-export").onclick=async()=>{try{const backup=await exportVaultBackup(),url=URL.createObjectURL(backup),a=document.createElement("a");a.href=url;a.download="gx-xk-token-vault-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$("vault-message").textContent="Encrypted backup exported. Keep the password safe."; }catch(e){$("vault-message").textContent=e.message;}};
+$("vault-import").onclick=()=>$("vault-import-file").click();
+$("vault-import-file").onchange=async e=>{try{const file=e.target.files[0];if(!file)return;const password=prompt("Enter the password used for this encrypted vault backup:");if(password===null)return;await importVaultBackup(file,password);$("vault-message").textContent="Encrypted backup imported and unlocked.";await renderVault();}catch(err){$("vault-message").textContent=err.message;}finally{e.target.value="";}};
 $("vault-clear-all").onclick=async()=>{if(confirm("Permanently delete all saved tokens and vault metadata?")){await clearVault();$("vault-message").textContent="All tokens cleared.";await renderVault();}};
 renderVault().catch(e=>log("Vault: "+e.message,"error"));
 window.addEventListener("error",e=>log(e.message+" ("+e.filename+":"+e.lineno+")","error"));
