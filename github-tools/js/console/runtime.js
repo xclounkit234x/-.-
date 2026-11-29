@@ -5,6 +5,9 @@ let sequence = 0;
 const history = [];
 const network = [];
 const errors = [];
+const groupStack = [];
+const timers = new Map();
+const counters = new Map();
 const persistentScope = Object.create(null);
 const scopeProxy = new Proxy(persistentScope,{has:(target,key)=>key!==Symbol.unscopables,get:(target,key)=>key===Symbol.unscopables?undefined:(key in target?target[key]:globalThis[key]),set:(target,key,value)=>(target[key]=value,true)});
 export function initTerminal(element) {
@@ -76,7 +79,13 @@ function installNetworkCapture() {
 export function getNetworkHistory(){return network.slice();}
 export function getExecutionHistory(){return history.slice();}
 export function getErrorHistory(){return errors.slice();}
-export function clearConsole(){if(output)output.replaceChildren();}
+export function clearConsole(){if(output)output.replaceChildren();groupStack.length=0;}
+function openGroup(args,collapsed){
+  const details=document.createElement("details");details.className="gx-console-group";details.open=!collapsed;
+  const summary=document.createElement("summary");summary.textContent=args.map(value=>typeof value==="string"?value:String(value)).join(" ")||"Console group";
+  const body=document.createElement("div");body.className="gx-console-group-body";
+  details.append(summary,body);appendNode(details,"group");groupStack.push(body);
+}
 export async function runSnippet(source) {
   const input = String(source || "").trim();
   if (!input) return;
@@ -95,11 +104,16 @@ export async function runSnippet(source) {
     table:value=>renderArguments([value],"table"),
     dir:value=>renderArguments([value],"dir"),
     dirxml:value=>renderArguments([value],"dir"),
-    time:(label="default")=>console.time(label),
-    timeEnd:(label="default")=>console.timeEnd(label),
+    time:(label="default")=>{timers.set(label,performance.now());},
+    timeEnd:(label="default")=>{const start=timers.get(label);if(start===undefined){renderArguments(["Timer not found: "+label],"warning");return;}timers.delete(label);renderArguments([label+": "+(performance.now()-start).toFixed(2)+" ms"],"info");},
+    group:(...args)=>openGroup(args,false),
+    groupCollapsed:(...args)=>openGroup(args,true),
+    groupEnd:()=>{groupStack.pop();},
+    trace:(...args)=>renderArguments([new Error(args.map(String).join(" ")||"Console trace")],"trace"),
     clear:clearConsole,
     assert:(condition,...args)=>{if(!condition)renderArguments(args.length?args:["Assertion failed"],"error");},
-    count:(label="default")=>console.count(label)
+    count:(label="default")=>{const next=(counters.get(label)||0)+1;counters.set(label,next);renderArguments([label+": "+next],"info");},
+    countReset:(label="default")=>{counters.delete(label);renderArguments(["Counter reset: "+label],"muted");}
   });
   try {
     const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
