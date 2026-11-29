@@ -7,77 +7,6 @@ const network = [];
 const errors = [];
 const persistentScope = Object.create(null);
 const scopeProxy = new Proxy(persistentScope,{has:(target,key)=>key!==Symbol.unscopables,get:(target,key)=>key===Symbol.unscopables?undefined:(key in target?target[key]:globalThis[key]),set:(target,key,value)=>(target[key]=value,true)});
-const secretPatterns = [
-  /\b(gh[pousr]_[A-Za-z0-9_]{20,})\b/g,
-  /\b(github_pat_[A-Za-z0-9_]{20,})\b/g,
-  /\b(Bearer\s+)[A-Za-z0-9._~+\/-]{12,}/gi,
-  /\b(token|access_token|refresh_token|client_secret|api[_-]?key)\s*[:=]\s*["']?([A-Za-z0-9._~+\/-]{16,})/gi
-];
-
-function appendNode(node, kind = "log") {
-  if (!output) return;
-  const line = document.createElement("article");
-  line.className = "gx-console-entry " + kind;
-  line.append(node);
-  output.append(line);
-  output.scrollTop = output.scrollHeight;
-}
-function textNode(text, kind) {
-  const node = document.createElement("div");
-  node.className = "log-line " + (kind || "muted");
-  node.textContent = String(text);
-  appendNode(node, kind);
-}
-function safeText(value) {
-  try { return typeof value === "string" ? value : String(value); } catch { return "[unprintable]"; }
-}
-function appendTextWithSecrets(text, kind = "warning") {
-  const host = document.createElement("div");
-  host.className = "gx-secret-line";
-  let remaining = String(text), found = false;
-  const matches = [];
-  for (const regex of secretPatterns) {
-    regex.lastIndex = 0;
-    let m;
-    while ((m = regex.exec(remaining))) {
-      const value = m[2] || m[1];
-      if (value && value.length > 12) matches.push({start:m.index + (m[1] && m[2] ? m[1].length - value.length : 0), value});
-      if (!regex.global) break;
-    }
-  }
-  matches.sort((a,b)=>a.start-b.start);
-  let cursor = 0;
-  for (const item of matches) {
-    if (item.start < cursor) continue;
-    host.append(document.createTextNode(remaining.slice(cursor,item.start)));
-    const wrap = document.createElement("span");
-    wrap.className = "gx-secret";
-    const masked = document.createElement("span");
-    masked.textContent = item.value.slice(0,5) + "••••••••" + item.value.slice(-4);
-    const reveal = document.createElement("button");
-    reveal.type = "button"; reveal.className = "gx-secret-reveal"; reveal.textContent = "Reveal";
-    let visible = false;
-    reveal.addEventListener("click",()=>{
-      visible = !visible;
-      masked.textContent = visible ? item.value : item.value.slice(0,5) + "••••••••" + item.value.slice(-4);
-      reveal.textContent = visible ? "Hide" : "Reveal";
-      wrap.classList.toggle("revealed", visible);
-    });
-    wrap.append(masked,reveal);
-    host.append(wrap);
-    cursor = item.start + item.value.length;
-    found = true;
-  }
-  host.append(document.createTextNode(remaining.slice(cursor)));
-  if (found) {
-    const flag = document.createElement("span");
-    flag.className = "gx-sensitive-flag";
-    flag.textContent = "Sensitive value detected · reveal only if needed";
-    host.prepend(flag);
-  }
-  appendNode(host, kind);
-}
-
 export function initTerminal(element) {
   output = element;
   installNetworkCapture();
@@ -127,7 +56,6 @@ function installNetworkCapture() {
       network.push(record); appendNode(renderArguments([record],"error"),"error"); throw error;
     }
   };
-}
   const NativeXHR = window.XMLHttpRequest;
   if (NativeXHR && !NativeXHR.prototype.__gxObserved) {
     const open = NativeXHR.prototype.open, send = NativeXHR.prototype.send, setHeader = NativeXHR.prototype.setRequestHeader;
@@ -144,6 +72,7 @@ function installNetworkCapture() {
     };
     Object.defineProperty(NativeXHR.prototype,"__gxObserved",{value:true});
   }
+}
 export function getNetworkHistory(){return network.slice();}
 export function getExecutionHistory(){return history.slice();}
 export function getErrorHistory(){return errors.slice();}
