@@ -37,6 +37,20 @@ function installErrorCapture() {
     renderArguments([record],"error");
   });
 }
+function describeRequestBody(body){
+  if(body==null)return null;
+  if(typeof body==="string"){
+    let parsed=null,kind="text";
+    try{parsed=JSON.parse(body);kind="json";}catch{}
+    return {kind,size:new Blob([body]).size,truncated:body.length>6000,preview:kind==="json"?parsed:body.slice(0,6000)};
+  }
+  if(typeof URLSearchParams!=="undefined"&&body instanceof URLSearchParams)return {kind:"url-search-params",entries:Object.fromEntries(body.entries())};
+  if(typeof FormData!=="undefined"&&body instanceof FormData)return {kind:"form-data",entries:[...body.entries()].map(([key,value])=>[key,value instanceof File?{file:value.name,size:value.size,type:value.type}:value])};
+  if(typeof Blob!=="undefined"&&body instanceof Blob)return {kind:"blob",size:body.size,type:body.type};
+  if(body instanceof ArrayBuffer)return {kind:"array-buffer",size:body.byteLength};
+  if(ArrayBuffer.isView(body))return {kind:body.constructor.name,size:body.byteLength};
+  return {kind:body.constructor?.name||typeof body,size:body.size||body.byteLength||null};
+}
 function installNetworkCapture() {
   if (window.__gxConsoleNetworkInstalled) return;
   window.__gxConsoleNetworkInstalled = true;
@@ -47,12 +61,13 @@ function installNetworkCapture() {
     const method = init.method || request?.method || "GET";
     const requestHeaders = Object.fromEntries(new Headers(init.headers || request?.headers || {}).entries());
     const body = init.body;
-    const requestBody = body == null ? null : {type:typeof body,constructor:body?.constructor?.name||typeof body,size:typeof body==="string"?new Blob([body]).size:body?.size||body?.byteLength||null};
+    const requestBody = describeRequestBody(body);
     try {
       const response = await originalFetch(...args);
       const responseHeaders = Object.fromEntries(response.headers.entries());
       const record = {type:"fetch", method, url, requestHeaders, requestBody, status:response.status, statusText:response.statusText, ok:response.ok, durationMs:+(performance.now()-started).toFixed(2), responseType:response.type, redirected:response.redirected, finalUrl:response.url, responseHeaders, githubRequestId:response.headers.get("x-github-request-id"), rateLimit:{limit:response.headers.get("x-ratelimit-limit"),remaining:response.headers.get("x-ratelimit-remaining"),reset:response.headers.get("x-ratelimit-reset")}, time:new Date().toISOString()};
       network.push(record); renderArguments([record],response.ok?"network":"error");
+      if(!response.ok){const size=Number(response.headers.get("content-length")||0);if(!size||size<=65536)response.clone().text().then(bodyText=>{record.responseBody=bodyText.slice(0,8000);record.responseBodyTruncated=bodyText.length>8000;renderArguments([{type:"HTTP error response body",url,status:response.status,body:record.responseBody,truncated:record.responseBodyTruncated}],"error");}).catch(error=>renderArguments([{type:"response body inspection failed",message:error.message}],"warning"));}
       return response;
     } catch(error) {
       const record = {type:"fetch",method,url,requestHeaders,requestBody,durationMs:+(performance.now()-started).toFixed(2),error,time:new Date().toISOString()};
@@ -66,9 +81,9 @@ function installNetworkCapture() {
     NativeXHR.prototype.setRequestHeader = function(name,value){if(this.__gxMeta)this.__gxMeta.headers[name]=value;return setHeader.call(this,name,value);};
     NativeXHR.prototype.send = function(body){
       const meta=this.__gxMeta||(this.__gxMeta={method:"GET",url:"",headers:{}});meta.started=performance.now();
-      meta.body=body==null?null:{type:typeof body,constructor:body?.constructor?.name||typeof body,size:typeof body==="string"?new Blob([body]).size:body?.size||body?.byteLength||null};
+      meta.body=describeRequestBody(body);
       this.addEventListener("loadend",()=>{
-        const record={type:"xhr",method:meta.method,url:meta.url,requestHeaders:meta.headers,requestBody:meta.body,status:this.status,statusText:this.statusText,ok:this.status>=200&&this.status<400,durationMs:+(performance.now()-meta.started).toFixed(2),responseType:this.responseType,responseURL:this.responseURL,responseHeaders:(()=>{try{return this.getAllResponseHeaders().trim().split(/[\r\n]+/).filter(Boolean).map(x=>{const i=x.indexOf(":");return [x.slice(0,i).trim(),x.slice(i+1).trim()];});}catch{return [];}})(),time:new Date().toISOString()};
+        const record={type:"xhr",method:meta.method,url:meta.url,requestHeaders:meta.headers,requestBody:meta.body,status:this.status,statusText:this.statusText,ok:this.status>=200&&this.status<400,durationMs:+(performance.now()-meta.started).toFixed(2),responseType:this.responseType,responseURL:this.responseURL,responseBody:(()=>{try{return this.responseType===""||this.responseType==="text"?String(this.responseText||"").slice(0,8000):this.responseType==="json"?this.response:null;}catch{return "[Response body unavailable]";}})(),responseHeaders:(()=>{try{return this.getAllResponseHeaders().trim().split(/[\r\n]+/).filter(Boolean).map(x=>{const i=x.indexOf(":");return [x.slice(0,i).trim(),x.slice(i+1).trim()];});}catch{return [];}})(),time:new Date().toISOString()};
         network.push(record);renderArguments([record],record.ok?"network":"error");
       },{once:true});
       return send.call(this,body);
