@@ -68,6 +68,11 @@ export function renderValue(value, options = {}) {
     const body = document.createElement("div");
     body.className = "gx-inspect-children";
     const entries = getEntries(value);
+    if (value instanceof Promise) {
+      summary.textContent = "Promise · pending";
+      const pending = document.createElement("div"); pending.className="gx-inspect-empty"; pending.textContent="Waiting for promise settlement…"; body.append(pending);
+      value.then(result=>{summary.textContent="Promise · fulfilled";pending.replaceWith(renderValue(result,{label:"fulfilled value",depth:depth+1}));},error=>{summary.textContent="Promise · rejected";pending.replaceWith(renderValue(error,{label:"rejection reason",depth:depth+1}));});
+    }
     if (!entries.length) {
       const empty = document.createElement("div");
       empty.className = "gx-inspect-empty";
