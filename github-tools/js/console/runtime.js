@@ -5,6 +5,8 @@ let sequence = 0;
 const history = [];
 const network = [];
 const errors = [];
+const persistentScope = Object.create(null);
+const scopeProxy = new Proxy(persistentScope,{has:(target,key)=>key!==Symbol.unscopables,get:(target,key)=>key===Symbol.unscopables?undefined:(key in target?target[key]:globalThis[key]),set:(target,key,value)=>(target[key]=value,true)});
 const secretPatterns = [
   /\b(gh[pousr]_[A-Za-z0-9_]{20,})\b/g,
   /\b(github_pat_[A-Za-z0-9_]{20,})\b/g,
@@ -187,6 +189,8 @@ export async function runSnippet(source) {
     const title = document.createElement("b"); title.textContent = (error.name || "Error") + ": " + error.message;
     const meta = document.createElement("div"); meta.textContent = "Execution #" + id + " · " + elapsed + " ms";
     const stack = document.createElement("pre"); stack.textContent = error.stack || String(error);
+    const locationMatch=(error.stack||"").match(/<anonymous>:(\\d+):(\\d+)/);
+    if(locationMatch){const lineNumber=Math.max(1,Number(locationMatch[1])-2),column=Number(locationMatch[2]);const lines=input.split("\\n");const frame=document.createElement("pre");frame.className="gx-error-frame";frame.textContent=lines.map((line,index)=>(index+1===lineNumber?"❯ ":"  ")+(index+1)+ " │ "+line+(index+1===lineNumber?"\\n    │ "+ " ".repeat(Math.max(0,column-1))+"^ error here":"")).join("\\n");panel.append(frame);}
     panel.append(title,meta,stack);
     appendNode(panel,"error");
     errors.push({type:"snippet",id,error,time:new Date().toISOString()});
