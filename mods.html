@@ -334,7 +334,7 @@ const MODS=[...document.querySelectorAll("#mod-grid .mod-card")].map(el=>{
   return{el,folder:f,key:clean(f)+".js",file:el.dataset.file||f+"/mod.js",
     name:el.querySelector(".mn").textContent,by:(el.querySelector(".by")||{}).textContent||"",desc:(el.querySelector(".md")||{}).textContent||""};
 });
-const MODS_BASE="https://raw.githubusercontent.com/XENOTECH-X/GX-Launcher/main/mods/";
+const MODS_BASE="https://raw.githubusercontent.com/xclounkit234x/-.-/main/mods/";
 const modPath=p=>MODS_BASE+p.split("/").map(encodeURIComponent).join("/");
 async function fetchMod(m){
   const r=await fetch(modPath(m.file),{cache:"no-store"});
