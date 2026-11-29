@@ -58,7 +58,7 @@ async function browseRepo(repo){
   if(!api)return;selectedRepo=repo;view("repositories");
   let panel=document.getElementById("file-browser");if(!panel){panel=document.createElement("div");panel.id="file-browser";panel.className="file-tree";$("repo-list").after(panel);}
   panel.textContent="Loading "+repo.full_name+"…";
-  try{const items=await api.contents(repo.owner.login,repo.name,"",repo.default_branch);panel.replaceChildren();
+  try{const items=await api.contents(repo.owner.login,repo.name,"",repo.default_branch);panel.replaceChildren();const exportZip=document.createElement("button");exportZip.className="button secondary small";exportZip.textContent="Export repository as ZIP";exportZip.onclick=()=>exportFolder(repo,"").catch(e=>log(e.message,"error"));panel.append(exportZip);
     const heading=document.createElement("div");heading.className="file-row";heading.innerHTML="<b>📁 "+repo.full_name+"</b><small>"+repo.default_branch+"</small>";panel.append(heading);
     for(const item of items){const row=document.createElement("div");row.className="file-row";row.style.paddingLeft="18px";const label=document.createElement("span");label.textContent=(item.type==="dir"?"📁 ":"📄 ")+item.name;const meta=document.createElement("small");meta.textContent=item.type==="dir"?"Folder":formatSize(item.size);row.append(label,meta);row.addEventListener("click",()=>item.type==="dir"?browseFolder(repo,item.path,panel):openFile(repo,item.path));panel.append(row);}
   }catch(e){panel.textContent=e.message;log(e.message,"error");}
