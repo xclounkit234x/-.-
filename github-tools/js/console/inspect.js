@@ -147,7 +147,7 @@ export function renderArguments(args, kind = "log") {
     const button = document.createElement("button");
     button.type = "button"; button.className = "gx-secret-reveal"; button.textContent = "Reveal";
     let shown = false;
-    button.addEventListener("click",()=>{shown=!shown;masked.textContent=shown?secret:short;button.textContent=shown?"Hide":"Reveal";});
+    button.addEventListener("click",(event)=>{event.stopPropagation();shown=!shown;masked.textContent=shown?secret:short;button.textContent=shown?"Hide":"Reveal";});
     const wrap = document.createElement("span");
     wrap.className = "gx-secret";
     wrap.title = "Sensitive value detected";
