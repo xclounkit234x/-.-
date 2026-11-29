@@ -78,3 +78,5 @@ body{background:radial-gradient(ellipse at 82% -12%,#3a1720 0,transparent 34%),r
 .gx-secret-warning{font:8px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#f1c878;background:#4a3519;border-radius:3px;padding:2px 4px}
 
 .gx-console-group{margin:3px 0;border-left:1px solid #39475a;padding-left:8px}.gx-console-group>summary{cursor:pointer;color:#a9bdd8;font-size:11px;padding:3px}.gx-console-group-body{padding-left:8px}.gx-console-entry.trace .gx-inspect-preview{color:#b4c6df}
+
+.gx-error-stack{max-height:180px;overflow:auto;color:#ffb1b6;font-size:10px}.gx-error-stack .gx-inspect-preview{color:#ffb1b6}.gx-command .gx-inspect-preview{color:#cbd8e8}
