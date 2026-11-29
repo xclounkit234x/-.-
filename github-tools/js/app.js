@@ -4,6 +4,7 @@ import {unzip,zipFiles} from "./zip-utils.js";
 import {loadMonaco, getEditor, setEditorFile, inferLanguage} from "./editor.js";
 import {initTerminal, log, runSnippet, getNetworkHistory, getErrorHistory, getExecutionHistory, clearConsole, renderArguments} from "./terminal.js";
 import {highlightJavaScript} from "./console/highlight.js";
+import {renderValue} from "./console/inspect.js";
 import {vaultExists,createVault,unlockVault,lockVault,isVaultUnlocked,saveVaultToken,listVaultTokens,readVaultToken,deleteVaultToken,clearVault,exportVaultBackup,importVaultBackup} from "./token-vault.js";
 const $ = id => document.getElementById(id);
 let api = null, user = null, activeToken = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
@@ -110,7 +111,7 @@ $("run-snippet").addEventListener("click",()=>{activateConsoleTab("console");run
 $("console-clear")?.addEventListener("click",clearConsole);
 $("console-history")?.addEventListener("click",()=>{
   const panel=$("console-history-panel");panel.hidden=!panel.hidden;
-  if(!panel.hidden){panel.replaceChildren();const items=getExecutionHistory().slice().reverse();if(!items.length){panel.textContent="No executions yet.";return;}for(const item of items){const button=document.createElement("button");button.className="gx-history-item";button.textContent="#"+item.id+" · "+item.time+" · "+item.source.slice(0,180);button.onclick=()=>{consoleInput.value=item.source;syncConsoleEditor();consoleInput.focus();};panel.append(button);}}
+  if(!panel.hidden){panel.replaceChildren();const items=getExecutionHistory().slice().reverse();if(!items.length){panel.textContent="No executions yet.";return;}for(const item of items){const row=document.createElement("div");row.className="gx-history-item";row.tabIndex=0;row.setAttribute("role","button");const label=document.createElement("div");label.textContent="#"+item.id+" · "+item.time;row.append(label,renderValue(item.source,{label:"source"}));const restore=()=>{consoleInput.value=item.source;syncConsoleEditor();consoleInput.focus();};row.addEventListener("click",restore);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();restore();}});panel.append(row);}}
 });
 let savedConsoleView=null, activeConsoleTab="console";
 function activateConsoleTab(tab){
