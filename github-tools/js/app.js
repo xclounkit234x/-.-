@@ -1,8 +1,9 @@
 import {GitHubAPI} from "./github-api.js";
 import {loadMonaco, getEditor, setEditorFile, inferLanguage} from "./editor.js";
 import {initTerminal, log, runSnippet} from "./terminal.js";
+import {vaultExists,createVault,unlockVault,lockVault,isVaultUnlocked,saveVaultToken,listVaultTokens,readVaultToken,deleteVaultToken,clearVault} from "./token-vault.js";
 const $ = id => document.getElementById(id);
-let api = null, user = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
+let api = null, user = null, activeToken = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
 const connectDialog = $("connect-dialog"), commitDialog = $("commit-dialog");
 function setNetwork() {
   const online = navigator.onLine; $("network-state").className = "status-dot " + (online ? "online" : "offline");
@@ -23,7 +24,7 @@ async function connect() {
   $("connect-submit").disabled=true; $("connect-error").textContent="Checking token…";
   try {
     const candidate=new GitHubAPI(token); const me=await candidate.me();
-    api=candidate; user=me; $("github-token").value=""; connectDialog.close();
+    api=candidate; activeToken=token; user=me; $("github-token").value=""; connectDialog.close();
     $("connect-open").textContent=me.login; $("overview-connection").textContent=me.login;
     log("Connected as @"+me.login,"success"); await loadRepos(); view("repositories");
   } catch(e) { $("connect-error").textContent=e.message; }
@@ -83,6 +84,13 @@ $("commit-form").addEventListener("submit",async e=>{
 });
 $("run-snippet").addEventListener("click",()=>runSnippet($("console-input").value));$("console-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSnippet(e.target.value);}});
 initTerminal($("console-output"));
+async function renderVault(){const unlocked=isVaultUnlocked(),exists=await vaultExists();$("vault-state").textContent=unlocked?"Vault unlocked":"Vault locked";$("vault-create").hidden=exists;$("vault-unlock").hidden=!exists||unlocked;$("vault-lock").hidden=!unlocked;$("vault-save-current").disabled=!unlocked||!activeToken;$("vault-clear-all").disabled=!exists;const list=$("vault-list");list.replaceChildren();if(!unlocked){list.className="repo-list empty-state";list.textContent="Unlock the vault to view saved accounts.";return;}const records=await listVaultTokens();list.className=records.length?"repo-list":"repo-list empty-state";if(!records.length){list.textContent="No saved tokens yet.";return;}for(const item of records){const card=document.createElement("article");card.className="repo-card";const info=document.createElement("div"),name=document.createElement("b"),sub=document.createElement("p");name.textContent=item.label;sub.textContent="@"+item.login+" · "+new Date(item.created).toLocaleString();info.append(name,sub);const actions=document.createElement("div");actions.className="repo-actions";const use=document.createElement("button");use.className="button primary small";use.textContent="Connect";use.onclick=async()=>{try{const token=await readVaultToken(item.id),candidate=new GitHubAPI(token),me=await candidate.me();api=candidate;activeToken=token;user=me;$("connect-open").textContent=me.login;$("overview-connection").textContent=me.login;log("Connected from vault as @"+me.login,"success");await loadRepos();view("repositories");}catch(e){log(e.message,"error");alert(e.message);}};const del=document.createElement("button");del.className="button danger small";del.textContent="Delete";del.onclick=async()=>{if(confirm("Delete saved token "+item.label+"?")){await deleteVaultToken(item.id);await renderVault();}};actions.append(use,del);card.append(info,actions);list.append(card);}}
+$("vault-create").onclick=async()=>{try{await createVault($("vault-password").value);$("vault-password").value="";$("vault-message").textContent="Vault created and unlocked.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
+$("vault-unlock").onclick=async()=>{try{await unlockVault($("vault-password").value);$("vault-password").value="";$("vault-message").textContent="Vault unlocked.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
+$("vault-lock").onclick=()=>{lockVault();$("vault-message").textContent="Vault locked.";renderVault();};
+$("vault-save-current").onclick=async()=>{try{if(!activeToken||!user)throw Error("Connect a GitHub account first.");await saveVaultToken(activeToken,user.login,$("vault-label").value.trim()||user.login);$("vault-label").value="";$("vault-message").textContent="Token encrypted and saved.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
+$("vault-clear-all").onclick=async()=>{if(confirm("Permanently delete all saved tokens and vault metadata?")){await clearVault();$("vault-message").textContent="All tokens cleared.";await renderVault();}};
+renderVault().catch(e=>log("Vault: "+e.message,"error"));
 window.addEventListener("error",e=>log(e.message+" ("+e.filename+":"+e.lineno+")","error"));
 window.addEventListener("unhandledrejection",e=>log("Unhandled promise rejection: "+(e.reason?.message||e.reason),"error"));
 async function setupServiceWorker(){
