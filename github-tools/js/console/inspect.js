@@ -107,13 +107,14 @@ function previewValue(value, type) {
   } catch { return type + " · access restricted"; }
 }
 
+function withPrototype(entries,value) { try { const prototype=Object.getPrototypeOf(value); if(prototype) entries.push(["[[Prototype]]",prototype]); } catch(error) { entries.push(["[[Prototype]]","[Unavailable: "+error.message+"]"]); } return entries; }
 function getEntries(value) {
   try {
-    if (value instanceof Map) return [...value.entries()].map(([k,v])=>[String(k),v]);
-    if (value instanceof Set) return [...value].map((v,i)=>[String(i),v]);
-    if (value instanceof Error) return [["message",value.message],["stack",value.stack],...Object.entries(value)];
+    if (value instanceof Map) return withPrototype([...value.entries()].map(([k,v])=>[String(k),v]),value);
+    if (value instanceof Set) return withPrototype([...value].map((v,i)=>[String(i),v]),value);
+    if (value instanceof Error) return withPrototype([["message",value.message],["stack",value.stack],...Object.entries(value)],value);
     const keys = Reflect.ownKeys(value);
-    return keys.map(key => {
+    const entries=keys.map(key => {
       let result;
       try {
         const descriptor = Object.getOwnPropertyDescriptor(value,key);
@@ -122,6 +123,7 @@ function getEntries(value) {
       } catch (error) { result = "[Property unavailable: " + error.message + "]"; }
       return [typeof key === "symbol" ? key.toString() : key, result];
     });
+    return withPrototype(entries,value);
   } catch (error) { return [["[inspection error]", error.message]]; }
 }
 
