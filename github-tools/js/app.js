@@ -116,7 +116,7 @@ document.querySelectorAll("[data-console-tab]").forEach(button=>button.addEventL
   document.querySelectorAll("[data-console-tab]").forEach(x=>x.classList.toggle("active",x===button));
   clearConsole();
   const tab=button.dataset.consoleTab;
-  if(tab==="network"){const items=getNetworkHistory();renderArguments(items.length?items:[{message:"No fetch requests captured yet. Requests made after the console initializes appear here."}],"network");}
+  if(tab==="network"){const items=getNetworkHistory();renderArguments(items.length?items:[{message:"No fetch or XHR requests captured yet. Requests made after the console initializes appear here."}],"network");}
   else if(tab==="errors"){const items=getErrorHistory();renderArguments(items.length?items:[{message:"No runtime errors captured."}],"error");}
   else if(tab==="environment"){renderArguments([{userAgent:navigator.userAgent,platform:navigator.platform,language:navigator.language,languages:navigator.languages,online:navigator.onLine,secureContext:isSecureContext,cookieEnabled:navigator.cookieEnabled,storage:navigator.storage?{estimate:"navigator.storage.estimate() available",persist:"navigator.storage.persist() available"}:"unavailable",viewport:{width:innerWidth,height:innerHeight,devicePixelRatio},location:location.href,serviceWorker:"serviceWorker" in navigator,performance:{timeOrigin:performance.timeOrigin,now:performance.now()}}],"info");}
   else {log("Console view selected. JavaScript context persists for this page session.","success");}
@@ -143,7 +143,7 @@ window.GXToolkit=Object.freeze({
  exportFolder:(path="")=>selectedRepo?exportFolder(selectedRepo,path):Promise.reject(new Error("No repository selected."))
 });
 window.GX=Object.freeze({
- inspect:value=>{renderArguments([value],"inspect");return value;},
+ inspect:value=>{renderArguments([value],"inspect");},
  network:Object.freeze({history:()=>getNetworkHistory(),lastRequest:()=>getNetworkHistory().at(-1)||null}),
  errors:Object.freeze({history:()=>getErrorHistory()}),
  executions:()=>getExecutionHistory(),
