@@ -1,6 +1,6 @@
 const MAX_DEPTH = 5;
 const MAX_ITEMS = 80;
-const seen = new WeakMap();
+let seen = new WeakMap();
 let nextRef = 1;
 
 export function formatPrimitive(value) {
@@ -49,6 +49,7 @@ export function renderValue(value, options = {}) {
   const preview = document.createElement("span");
   preview.className = "gx-inspect-preview";
   preview.textContent = previewValue(value, type);
+  if (typeof value === "string") appendSensitivePreview(preview, value);
   head.append(name, kind, preview);
   row.append(head);
 
@@ -109,7 +110,11 @@ function getEntries(value) {
     const keys = Reflect.ownKeys(value);
     return keys.map(key => {
       let result;
-      try { result = value[key]; } catch (error) { result = "[Getter threw: " + error.message + "]"; }
+      try {
+        const descriptor = Object.getOwnPropertyDescriptor(value,key);
+        if (descriptor && (descriptor.get || descriptor.set)) result = "[Getter" + (descriptor.set ? "/Setter" : "") + " — not invoked]";
+        else result = descriptor ? descriptor.value : value[key];
+      } catch (error) { result = "[Property unavailable: " + error.message + "]"; }
       return [typeof key === "symbol" ? key.toString() : key, result];
     });
   } catch (error) { return [["[inspection error]", error.message]]; }
