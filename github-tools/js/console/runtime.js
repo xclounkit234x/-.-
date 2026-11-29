@@ -1,4 +1,4 @@
-import {renderArguments as inspectArguments} from "./inspect.js";
+import {renderArguments as inspectArguments, renderValue} from "./inspect.js";
 
 let output = null;
 let sequence = 0;
@@ -106,9 +106,10 @@ export async function runSnippet(source) {
   if (!input) return;
   const id = ++sequence, started = performance.now();
   history.push({id,source:input,time:new Date().toISOString()});
-  const command = document.createElement("pre");
+  const command = document.createElement("div");
   command.className = "gx-command";
-  command.textContent = "▶  #" + id + "  " + input;
+  const commandLabel=document.createElement("span");commandLabel.textContent="▶  #"+id+"  ";
+  command.append(commandLabel,renderValue(input));
   appendNode(command,"command");
   const consoleProxy = Object.freeze({
     log:(...args)=>renderArguments(args,"log"),
@@ -146,11 +147,11 @@ export async function runSnippet(source) {
     const elapsed = +(performance.now()-started).toFixed(2);
     const panel = document.createElement("div");
     panel.className = "gx-error-panel";
-    const title = document.createElement("b"); title.textContent = (error.name || "Error") + ": " + error.message;
+    const title = document.createElement("b"); title.textContent = (error.name || "Error") + ": "; title.append(renderValue(error.message));
     const meta = document.createElement("div"); meta.textContent = "Execution #" + id + " · " + elapsed + " ms";
-    const stack = document.createElement("pre"); stack.textContent = error.stack || String(error);
+    const stack = document.createElement("div"); stack.className="gx-error-stack"; stack.append(renderValue(error.stack || String(error)));
     const locationMatch=(error.stack||"").match(/<anonymous>:(\d+):(\d+)/);
-    if(locationMatch){const lineNumber=Math.max(1,Number(locationMatch[1])-1),column=Number(locationMatch[2]);const lines=input.split("\n");const frame=document.createElement("pre");frame.className="gx-error-frame";frame.textContent=lines.map((line,index)=>(index+1===lineNumber?"❯ ":"  ")+(index+1)+ " │ "+line+(index+1===lineNumber?"\n    │ "+ " ".repeat(Math.max(0,column-1))+"^ error here":"")).join("\n");panel.append(frame);}
+    if(locationMatch){const lineNumber=Math.max(1,Number(locationMatch[1])-1),column=Number(locationMatch[2]);const lines=input.split("\n");const frame=document.createElement("div");frame.className="gx-error-frame";frame.append(renderValue(lines.map((line,index)=>(index+1===lineNumber?"❯ ":"  ")+(index+1)+ " │ "+line+(index+1===lineNumber?"\n    │ "+ " ".repeat(Math.max(0,column-1))+"^ error here":"")).join("\n")));panel.append(frame);}
     panel.append(title,meta,stack);
     appendNode(panel,"error");
     errors.push({type:"snippet",id,error,time:new Date().toISOString()});
