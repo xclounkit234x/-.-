@@ -97,7 +97,7 @@ function installErrorCapture() {
   window.addEventListener("error",event=>{
     const record = {message:event.message, file:event.filename, line:event.lineno, column:event.colno, error:event.error};
     errors.push(record);
-    appendNode(renderArguments([record],"error"),"error");
+    renderArguments([record],"error");
   });
   window.addEventListener("unhandledrejection",event=>{
     const record = {type:"unhandledrejection", reason:event.reason, time:new Date().toISOString()};
@@ -120,7 +120,7 @@ function installNetworkCapture() {
       const response = await originalFetch(...args);
       const responseHeaders = Object.fromEntries(response.headers.entries());
       const record = {type:"fetch", method, url, requestHeaders, requestBody, status:response.status, statusText:response.statusText, ok:response.ok, durationMs:+(performance.now()-started).toFixed(2), responseType:response.type, redirected:response.redirected, finalUrl:response.url, responseHeaders, githubRequestId:response.headers.get("x-github-request-id"), rateLimit:{limit:response.headers.get("x-ratelimit-limit"),remaining:response.headers.get("x-ratelimit-remaining"),reset:response.headers.get("x-ratelimit-reset")}, time:new Date().toISOString()};
-      network.push(record); appendNode(renderArguments([record],response.ok?"network":"error"),response.ok?"network":"error");
+      network.push(record); renderArguments([record],response.ok?"network":"error");
       return response;
     } catch(error) {
       const record = {type:"fetch",method,url,requestHeaders,requestBody,durationMs:+(performance.now()-started).toFixed(2),error,time:new Date().toISOString()};
@@ -138,7 +138,7 @@ function installNetworkCapture() {
       meta.body=body==null?null:{type:typeof body,constructor:body?.constructor?.name||typeof body,size:typeof body==="string"?new Blob([body]).size:body?.size||body?.byteLength||null};
       this.addEventListener("loadend",()=>{
         const record={type:"xhr",method:meta.method,url:meta.url,requestHeaders:meta.headers,requestBody:meta.body,status:this.status,statusText:this.statusText,ok:this.status>=200&&this.status<400,durationMs:+(performance.now()-meta.started).toFixed(2),responseType:this.responseType,responseURL:this.responseURL,responseHeaders:(()=>{try{return this.getAllResponseHeaders().trim().split(/[\r\n]+/).filter(Boolean).map(x=>{const i=x.indexOf(":");return [x.slice(0,i).trim(),x.slice(i+1).trim()];});}catch{return [];}})(),time:new Date().toISOString()};
-        network.push(record);appendNode(renderArguments([record],record.ok?"network":"error"),record.ok?"network":"error");
+        network.push(record);renderArguments([record],record.ok?"network":"error");
       },{once:true});
       return send.call(this,body);
     };
