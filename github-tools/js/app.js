@@ -100,6 +100,8 @@ window.GXToolkit=Object.freeze({
  get connected(){return !!api;},
  get repository(){return selectedRepo?.full_name||null;},
  get currentFile(){return currentFile;},
+ authCheck:async()=>{if(!api)throw new Error("GitHub is not connected.");const me=await api.me();return{ok:true,login:me.login,repositoryCount:repositories.length,selectedRepository:selectedRepo?.full_name||null,online:navigator.onLine};},
+ rateLimit:async()=>{if(!api)throw new Error("GitHub is not connected.");const data=await api.request("/rate_limit");return{resources:data.resources,rate:data.rate};},
  refreshRepositories:()=>loadRepos(),
  refreshFiles:()=>selectedRepo?browseRepo(selectedRepo):Promise.reject(new Error("No repository selected.")),
  uploadFiles:files=>uploadBatch(Array.from(files||[])),
