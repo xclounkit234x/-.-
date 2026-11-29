@@ -1,3 +1,4 @@
+import {zipFiles} from "./zip-utils.js";
 (()=>{"use strict";
 const $=id=>document.getElementById(id),log=(m,e=false)=>{if(typeof showToast==="function")showToast(m,e);else console[e?"error":"log"](m);};
 const req=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error);});
@@ -28,6 +29,7 @@ $("mod-studio-new").onclick=()=>{const name=prompt("New mod/file name","MyMod.js
 $("mod-studio-save").onclick=()=>save().catch(e=>log(e.message,true));
 $("mod-studio-delete").onclick=async()=>{if(!selected||!confirm("Delete "+selected+" from the Mod Studio?"))return;await studioDel(selected);const name=selected;await remove("mods/"+name);await deactivate(name);selected="";$("mod-studio-editor").value="";await refresh();};
 $("mod-studio-export").onclick=async()=>{if(!selected)throw Error("Choose a file first.");const f=(await studioAll()).find(x=>x.path===selected);const blob=f?.blob||await read("mods/"+selected);if(!blob)throw Error("File not found.");download(selected.split("/").pop(),blob);};
+$("mod-studio-export-zip").onclick=async()=>{const all=await studioAll();const folder=prompt("Folder path to export (leave blank for all Mod Studio files):","");if(folder===null)return;const prefix=folder?folder.replace(/\\\\/g,"/").replace(/\\/+$/g,"")+"/":"";const files=all.filter(x=>x.path.startsWith(prefix)&&x.path!==prefix).map(x=>({name:prefix?x.path.slice(prefix.length):x.path,blob:x.blob}));if(!files.length)throw Error("No files found in that folder.");const total=files.reduce((n,x)=>n+x.blob.size,0);if(total>500*1024*1024)throw Error("ZIP export is limited to 500 MiB to protect browser memory.");download((folder.split("/").pop()||"gx-mod-studio")+".zip",await zipFiles(files));};
 $("mod-studio-upload").onchange=e=>importFiles([...e.target.files]).catch(x=>log(x.message,true));
 $("mod-studio-folder").onchange=e=>importFiles([...e.target.files]).catch(x=>log(x.message,true));
 $("mod-studio-zip").onchange=e=>{const f=e.target.files[0];if(f)extractZip(f).catch(x=>log(x.message,true));};
