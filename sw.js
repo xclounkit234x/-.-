@@ -1,13 +1,13 @@
 /* GX Launcher service worker — shell + offline clients + complete Monaco AMD bundle cache */
-const GX_SW_VERSION="3";
+const GX_SW_VERSION="4";
 const SHELL_CACHE="gx-launcher-shell-v"+GX_SW_VERSION;
 const MONACO_VERSION="0.52.2";
 const MONACO_CACHE="gx-monaco-"+MONACO_VERSION;
 const MONACO_PREFIX=new URL("./github-tools/vendor/monaco/min/vs/",self.registration.scope).pathname;
 const MONACO_CDN="https://cdn.jsdelivr.net/npm/monaco-editor@"+MONACO_VERSION;
 const SHELL_URLS=[
- "./index.html","./github-tools.html","./github-tools/css/app.css",
- "./github-tools/js/app.js","./github-tools/js/editor.js","./github-tools/js/github-api.js","./github-tools/js/terminal.js","./github-tools/js/token-vault.js","./github-tools/js/mod-studio.js","./github-tools/js/zip-utils.js",
+ "./index.html","./github-tools.html","./github-tools/index.html","./github-tools/css/app.css",
+ "./github-tools/js/app.js","./github-tools/js/large-file-uploader.js","./github-tools/js/editor.js","./github-tools/js/github-api.js","./github-tools/js/terminal.js","./github-tools/js/token-vault.js","./github-tools/js/mod-studio.js","./github-tools/js/zip-utils.js",
  "./chat.html","./clients.html","./downloads-data.js","./downloads.html","./mods.html","./news.html",
  "./resources/clientphoto.png","./resources/clients.png","./resources/fixed2.png","./resources/icon.png","./resources/main.png",
  "./resources/mods.png","./resources/news-icon.png","./resources/otherclients.png","./script.js","./servers.html",
