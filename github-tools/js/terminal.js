@@ -25,10 +25,11 @@ export async function runSnippet(source) {
     dir: value => log(value, "success")
   });
   try {
-    // Direct eval inside this function can see the console proxy, so console.log()
-    // is routed into the toolkit console instead of the browser developer console.
-    const execute = new Function("console", "source", "return (async function(){ return eval(source); }).call(undefined);");
-    const result = await execute(consoleProxy, input);
+    // AsyncFunction supports top-level await in console snippets while routing
+    // console output into this toolkit's own output panel.
+    const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
+    const execute = new AsyncFunction("console", input);
+    const result = await execute(consoleProxy);
     if (result !== undefined) log(result, "success");
   } catch (error) {
     log(error && error.stack ? error.stack : String(error), "error");
