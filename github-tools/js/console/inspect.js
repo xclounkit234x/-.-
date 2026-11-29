@@ -1,0 +1,123 @@
+const MAX_DEPTH = 5;
+const MAX_ITEMS = 80;
+const seen = new WeakMap();
+let nextRef = 1;
+
+export function formatPrimitive(value) {
+  if (typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "bigint") return value + "n";
+  if (typeof value === "symbol") return value.toString();
+  if (typeof value === "function") return "[Function " + (value.name || "anonymous") + "]";
+  if (value === null) return "null";
+  if (value === undefined) return "undefined";
+  return String(value);
+}
+
+function describe(value) {
+  if (value === null) return "null";
+  if (value === undefined) return "undefined";
+  if (typeof value !== "object" && typeof value !== "function") return typeof value;
+  try {
+    if (value instanceof Window) return "Window";
+    if (value instanceof Document) return "Document";
+    if (value instanceof Element) return value.tagName.toLowerCase() + (value.id ? "#" + value.id : "");
+    if (value instanceof Error) return value.name;
+    if (value instanceof Promise) return "Promise";
+    if (value instanceof Map) return "Map(" + value.size + ")";
+    if (value instanceof Set) return "Set(" + value.size + ")";
+    if (Array.isArray(value)) return "Array(" + value.length + ")";
+    if (value instanceof Date) return "Date";
+    if (value instanceof RegExp) return "RegExp";
+    return value.constructor?.name || "Object";
+  } catch { return "Object (restricted)"; }
+}
+
+export function renderValue(value, options = {}) {
+  const depth = options.depth || 0;
+  const label = options.label || "";
+  const row = document.createElement("div");
+  row.className = "gx-inspect-row";
+  const type = describe(value);
+  const head = document.createElement("div");
+  head.className = "gx-inspect-head";
+  const name = document.createElement("span");
+  name.className = "gx-inspect-name";
+  name.textContent = label;
+  const kind = document.createElement("span");
+  kind.className = "gx-inspect-type";
+  kind.textContent = type;
+  const preview = document.createElement("span");
+  preview.className = "gx-inspect-preview";
+  preview.textContent = previewValue(value, type);
+  head.append(name, kind, preview);
+  row.append(head);
+
+  if ((typeof value === "object" && value !== null) || typeof value === "function") {
+    if (seen.has(value)) {
+      preview.textContent += " ↩ #" + seen.get(value);
+      return row;
+    }
+    seen.set(value, nextRef++);
+    if (depth >= MAX_DEPTH) return row;
+    const details = document.createElement("details");
+    details.className = "gx-inspect-details";
+    const summary = document.createElement("summary");
+    summary.textContent = "Inspect " + type;
+    details.append(summary);
+    const body = document.createElement("div");
+    body.className = "gx-inspect-children";
+    const entries = getEntries(value);
+    if (!entries.length) {
+      const empty = document.createElement("div");
+      empty.className = "gx-inspect-empty";
+      empty.textContent = "No enumerable properties";
+      body.append(empty);
+    }
+    for (const [key, child] of entries.slice(0, MAX_ITEMS)) body.append(renderValue(child, {label:key, depth:depth+1}));
+    if (entries.length > MAX_ITEMS) {
+      const more = document.createElement("div");
+      more.className = "gx-inspect-empty";
+      more.textContent = (entries.length - MAX_ITEMS) + " more properties omitted";
+      body.append(more);
+    }
+    details.append(body);
+    row.append(details);
+  }
+  return row;
+}
+
+function previewValue(value, type) {
+  if (value === null || value === undefined || typeof value !== "object" && typeof value !== "function") return formatPrimitive(value);
+  try {
+    if (value instanceof Error) return value.message;
+    if (value instanceof Element) return "<" + value.tagName.toLowerCase() + (value.id ? " id=\"" + value.id + "\"" : "") + ">";
+    if (value instanceof Window) return "WindowProxy · " + value.location.href;
+    if (value instanceof Document) return value.URL;
+    if (value instanceof Date) return value.toISOString();
+    if (value instanceof RegExp) return value.toString();
+    if (value instanceof Map || value instanceof Set) return type;
+    if (Array.isArray(value)) return "[" + value.slice(0,4).map(formatPrimitive).join(", ") + (value.length > 4 ? ", …" : "") + "]";
+    return Object.prototype.toString.call(value);
+  } catch { return type + " · access restricted"; }
+}
+
+function getEntries(value) {
+  try {
+    if (value instanceof Map) return [...value.entries()].map(([k,v])=>[String(k),v]);
+    if (value instanceof Set) return [...value].map((v,i)=>[String(i),v]);
+    if (value instanceof Error) return [["message",value.message],["stack",value.stack],...Object.entries(value)];
+    const keys = Reflect.ownKeys(value);
+    return keys.map(key => {
+      let result;
+      try { result = value[key]; } catch (error) { result = "[Getter threw: " + error.message + "]"; }
+      return [typeof key === "symbol" ? key.toString() : key, result];
+    });
+  } catch (error) { return [["[inspection error]", error.message]]; }
+}
+
+export function renderArguments(args, kind = "log") {
+  const wrap = document.createElement("div");
+  wrap.className = "gx-output-values " + kind;
+  for (const value of args) wrap.append(renderValue(value));
+  return wrap;
+}
