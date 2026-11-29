@@ -36,7 +36,7 @@ $("connect-form").addEventListener("submit",e=>{e.preventDefault();connect();});
 $("connect-form").querySelector('[value="cancel"]').addEventListener("click",()=>connectDialog.close());
 async function loadRepos(){
   if(!api) return; $("repo-list").textContent="Loading repositories…";
-  try { repositories=await api.repos(); renderRepos(); log(`Loaded ${repositories.length} repositories.`,"success"); }
+  try { repositories=await api.repos(); renderRepos(); syncLargeRepoSelect(); log(`Loaded ${repositories.length} repositories.`,"success"); }
   catch(e){$("repo-list").textContent=e.message;log(e.message,"error");}
 }
 function renderRepos(){
@@ -55,8 +55,10 @@ function renderRepos(){
   }
 }
 $("repo-filter").addEventListener("input",renderRepos);$("refresh-repos").addEventListener("click",loadRepos);
+function syncLargeRepoSelect(){const select=$("large-repo-select");if(!select)return;const keep=selectedRepo?.full_name||select.value;select.replaceChildren();const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Choose a repository…";select.append(placeholder);for(const repo of repositories){const option=document.createElement("option");option.value=repo.full_name;option.textContent=repo.full_name+" · "+repo.default_branch;select.append(option);}select.value=repositories.some(r=>r.full_name===keep)?keep:"";}
+$("large-repo-select")?.addEventListener("change",e=>{selectedRepo=repositories.find(r=>r.full_name===e.target.value)||null;if(selectedRepo)log("Large-file destination: "+selectedRepo.full_name,"success");});
 async function browseRepo(repo){
-  if(!api)return;selectedRepo=repo;view("repositories");
+  if(!api)return;selectedRepo=repo;const largeRepoSelect=$("large-repo-select");if(largeRepoSelect)largeRepoSelect.value=repo.full_name;view("repositories");
   let panel=document.getElementById("file-browser");if(!panel){panel=document.createElement("div");panel.id="file-browser";panel.className="file-tree";$("repo-list").after(panel);}
   panel.textContent="Loading "+repo.full_name+"…";
   try{const items=await api.contents(repo.owner.login,repo.name,"",repo.default_branch);panel.replaceChildren();const exportZip=document.createElement("button");exportZip.className="button secondary small";exportZip.textContent="Export repository as ZIP";exportZip.onclick=()=>exportFolder(repo,"").catch(e=>log(e.message,"error"));panel.append(exportZip);
@@ -120,7 +122,7 @@ window.addEventListener("error",e=>log(e.message+" ("+e.filename+":"+e.lineno+")
 window.addEventListener("unhandledrejection",e=>log("Unhandled promise rejection: "+(e.reason?.message||e.reason),"error"));
 async function setupServiceWorker(){
  if(!("serviceWorker" in navigator)){ $("editor-cache-state").textContent="Service worker unavailable";return; }
- try{const registration=await navigator.serviceWorker.register("./sw.js");await navigator.serviceWorker.ready;if(navigator.storage?.persist){const persisted=await navigator.storage.persist();log("Browser storage persistence: "+(persisted?"granted":"not granted; browser may evict cached files under storage pressure."),persisted?"success":"muted");}$("editor-cache-state").textContent="Offline cache enabled";log("Service worker active. Preparing Monaco and all bundled language assets for offline use.","success");if(navigator.onLine){const worker=registration.active||navigator.serviceWorker.controller;if(worker)worker.postMessage({type:"PRECACHE_MONACO",id:"auto-"+Date.now()});}}
+ try{const registration=await navigator.serviceWorker.register(new URL("../../sw.js",import.meta.url));await navigator.serviceWorker.ready;if(navigator.storage?.persist){const persisted=await navigator.storage.persist();log("Browser storage persistence: "+(persisted?"granted":"not granted; browser may evict cached files under storage pressure."),persisted?"success":"muted");}$("editor-cache-state").textContent="Offline cache enabled";log("Service worker active. Preparing Monaco and all bundled language assets for offline use.","success");if(navigator.onLine){const worker=registration.active||navigator.serviceWorker.controller;if(worker)worker.postMessage({type:"PRECACHE_MONACO",id:"auto-"+Date.now()});}}
  catch(e){$("editor-cache-state").textContent="Offline cache unavailable";log("Service worker: "+e.message,"error");}
 }
 $("cache-editor").addEventListener("click",async()=>{try{const reg=await navigator.serviceWorker.ready;const worker=reg.active;if(!worker)throw new Error("Service worker is not active yet.");worker.postMessage({type:"PRECACHE_MONACO"});$("editor-cache-state").textContent="Caching Monaco…";log("Requested full Monaco editor and language asset cache.","success");}catch(e){log(e.message,"error");}});
