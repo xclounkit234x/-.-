@@ -110,6 +110,12 @@ function previewValue(value, type) {
 function withPrototype(entries,value) { try { const prototype=Object.getPrototypeOf(value); if(prototype) entries.push(["[[Prototype]]",prototype]); } catch(error) { entries.push(["[[Prototype]]","[Unavailable: "+error.message+"]"]); } return entries; }
 function getEntries(value) {
   try {
+    if (typeof value === "function") return withPrototype([["name",value.name],["length",value.length],["source",Function.prototype.toString.call(value)],["prototype",value.prototype]],value);
+    if (typeof Window !== "undefined" && value instanceof Window) {
+      const safe = fn=>{try{return fn();}catch(error){return "[Blocked by browser security: "+error.message+"]";}};
+      return withPrototype([["closed",safe(()=>value.closed)],["name",safe(()=>value.name)],["window length",safe(()=>value.length)],["location",safe(()=>value.location.href)],["document",safe(()=>value.document)],["opener",safe(()=>value.opener)],["cross-origin note","Some properties are intentionally inaccessible across origins."]],value);
+    }
+    if (typeof Element !== "undefined" && value instanceof Element) return withPrototype([["tagName",value.tagName],["id",value.id],["className",value.className],["textContent",value.textContent?.slice(0,2000)],["outerHTML",value.outerHTML?.slice(0,5000)],["attributes",Array.from(value.attributes||[]).map(a=>({name:a.name,value:a.value}))],["children",Array.from(value.children||[])]],value);
     if (value instanceof Map) return withPrototype([...value.entries()].map(([k,v])=>[String(k),v]),value);
     if (value instanceof Set) return withPrototype([...value].map((v,i)=>[String(i),v]),value);
     if (value instanceof Error) return withPrototype([["message",value.message],["stack",value.stack],...Object.entries(value)],value);
