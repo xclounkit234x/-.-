@@ -140,7 +140,7 @@ export function renderArguments(args, kind = "log") {
   return wrap;
 }function appendSensitivePreview(host, value, label = "") {
   const pattern = /gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|Bearer\s+[A-Za-z0-9._~+\/-]{12,}|(?:token|access_token|refresh_token|client_secret|api[_-]?key)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{16,}/gi;
-  const keyLooksSensitive = /(?:^|[_-])(token|secret|api[_-]?key|authorization|cookie|password|credential|private[_-]?key)(?:$|[_-])/i.test(label);
+  const keyLooksSensitive = /(token|secret|api[_-]?key|authorization|cookie|password|credential|private[_-]?key)/i.test(label);
   const matches = keyLooksSensitive ? [{index:0,0:value}] : [...value.matchAll(pattern)];
   if (!matches.length || value.length < 7) return;
   host.textContent = "";
