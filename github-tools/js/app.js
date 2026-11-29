@@ -1,3 +1,4 @@
+import {initLargeFileUploader} from "./large-file-uploader.js";
 import {GitHubAPI} from "./github-api.js";
 import {unzip,zipFiles} from "./zip-utils.js";
 import {loadMonaco, getEditor, setEditorFile, inferLanguage} from "./editor.js";
@@ -126,3 +127,5 @@ $("cache-editor").addEventListener("click",async()=>{try{const reg=await navigat
 navigator.serviceWorker?.addEventListener("message",e=>{const d=e.data||{};if(d.type==="MONACO_CACHE_PROGRESS")$("editor-cache-state").textContent=`Caching editor ${d.done}/${d.total}`;if(d.type==="MONACO_CACHE_DONE"){$("editor-cache-state").textContent="Monaco cached offline";$("overview-editor").textContent="Offline ready";log(`Cached ${d.count} Monaco assets for offline use.`,"success");}if(d.type==="MONACO_CACHE_ERROR"){ $("editor-cache-state").textContent="Editor cache incomplete";log("Monaco cache: "+d.message,"error");}});
 setTimeout(setupServiceWorker,0);
 log("GX XK GitHub Toolkit initialized. Connect GitHub to begin.","success");
+
+initLargeFileUploader({getContext:()=>({api,repo:selectedRepo}),log});
