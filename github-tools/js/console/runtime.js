@@ -137,7 +137,7 @@ function installNetworkCapture() {
       const meta=this.__gxMeta||(this.__gxMeta={method:"GET",url:"",headers:{}});meta.started=performance.now();
       meta.body=body==null?null:{type:typeof body,constructor:body?.constructor?.name||typeof body,size:typeof body==="string"?new Blob([body]).size:body?.size||body?.byteLength||null};
       this.addEventListener("loadend",()=>{
-        const record={type:"xhr",method:meta.method,url:meta.url,requestHeaders:meta.headers,requestBody:meta.body,status:this.status,statusText:this.statusText,ok:this.status>=200&&this.status<400,durationMs:+(performance.now()-meta.started).toFixed(2),responseType:this.responseType,responseURL:this.responseURL,responseHeaders:(()=>{try{return this.getAllResponseHeaders().trim().split(/[\\r\\n]+/).filter(Boolean).map(x=>{const i=x.indexOf(":");return [x.slice(0,i).trim(),x.slice(i+1).trim()];});}catch{return [];}})(),time:new Date().toISOString()};
+        const record={type:"xhr",method:meta.method,url:meta.url,requestHeaders:meta.headers,requestBody:meta.body,status:this.status,statusText:this.statusText,ok:this.status>=200&&this.status<400,durationMs:+(performance.now()-meta.started).toFixed(2),responseType:this.responseType,responseURL:this.responseURL,responseHeaders:(()=>{try{return this.getAllResponseHeaders().trim().split(/[\r\n]+/).filter(Boolean).map(x=>{const i=x.indexOf(":");return [x.slice(0,i).trim(),x.slice(i+1).trim()];});}catch{return [];}})(),time:new Date().toISOString()};
         network.push(record);appendNode(renderArguments([record],record.ok?"network":"error"),record.ok?"network":"error");
       },{once:true});
       return send.call(this,body);
