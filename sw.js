@@ -1,5 +1,5 @@
 /* GX Launcher service worker — shell + offline clients + complete Monaco AMD bundle cache */
-const GX_SW_VERSION="2";
+const GX_SW_VERSION="3";
 const SHELL_CACHE="gx-launcher-shell-v"+GX_SW_VERSION;
 const MONACO_VERSION="0.52.2";
 const MONACO_CACHE="gx-monaco-"+MONACO_VERSION;
@@ -13,7 +13,8 @@ const SHELL_URLS=[
  "./resources/mods.png","./resources/news-icon.png","./resources/otherclients.png","./script.js","./servers.html",
  "./settings.html","./skins.html","./offline.html","./offline-catalog.json","./manifest.webmanifest","./sw.js","./styles.css"
 ];
-self.addEventListener("install",event=>event.waitUntil((async()=>{const cache=await caches.open(SHELL_CACHE);await cache.addAll(SHELL_URLS);await self.skipWaiting();})()));
+async function warmShell(client,id){const cache=await caches.open(SHELL_CACHE);const results=await Promise.allSettled(SHELL_URLS.map(async path=>{const url=new URL(path,self.registration.scope);const response=await fetch(url,{cache:"reload"});if(!response.ok)throw Error(path+" HTTP "+response.status);await cache.put(url,response);}));const failed=results.map((r,i)=>r.status==="rejected"?{path:SHELL_URLS[i],error:String(r.reason)}:null).filter(Boolean);send(client,{type:failed.length?"SHELL_PARTIAL":"SHELL_READY",id,count:results.length-failed.length,total:results.length,failed});return failed;}
+self.addEventListener("install",event=>event.waitUntil((async()=>{await warmShell(null,"install");await self.skipWaiting();})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>(k.startsWith("gx-launcher-shell-")&&k!==SHELL_CACHE)||(k.startsWith("gx-monaco-")&&k!==MONACO_CACHE)).map(k=>caches.delete(k)));await self.clients.claim();})()));
 function send(client,data){if(client&&client.postMessage)client.postMessage(data);}
 function clientCacheName(folder){return "gx-client-"+encodeURIComponent(folder);}
@@ -58,11 +59,11 @@ async function precacheMonaco(client,id){
 }
 self.addEventListener("message",event=>{
  const data=event.data||{};const source=event.source;
- if(data.type==="PREPARE_SHELL")event.waitUntil((async()=>{try{const cache=await caches.open(SHELL_CACHE);await cache.addAll(SHELL_URLS);send(source,{type:"SHELL_READY",id:data.id,count:SHELL_URLS.length});}catch(error){send(source,{type:"SHELL_ERROR",id:data.id,message:error.message||String(error)});}})());
+ if(data.type==="PREPARE_SHELL")event.waitUntil(warmShell(source,data.id));
  if(data.type==="CACHE_CLIENT")event.waitUntil(cacheClient(source,data.id,data.client||{}));
  if(data.type==="CLEAR_CLIENT")event.waitUntil((async()=>{const folder=String(data.folder||"");const removed=await caches.delete(clientCacheName(folder));send(source,{type:"CLIENT_CLEARED",id:data.id,folder,removed});})());
  if(data.type==="PRECACHE_MONACO")event.waitUntil(precacheMonaco(source,data.id));
- if(data.type==="GET_STATUS")event.waitUntil((async()=>{const keys=await caches.keys();send(source,{type:"STATUS",id:data.id,shellReady:keys.includes(SHELL_CACHE),monacoReady:keys.includes(MONACO_CACHE),cachedClients:keys.filter(k=>k.startsWith("gx-client-")).map(k=>k.slice("gx-client-".length))});})());
+ if(data.type==="GET_STATUS")event.waitUntil((async()=>{const keys=await caches.keys(),shell=await caches.open(SHELL_CACHE),monaco=await caches.open(MONACO_CACHE);send(source,{type:"STATUS",id:data.id,shellReady:keys.includes(SHELL_CACHE),shellCount:(await shell.keys()).length,monacoReady:(await monaco.keys()).length>0,monacoCount:(await monaco.keys()).length,cachedClients:keys.filter(k=>k.startsWith("gx-client-")).map(k=>k.slice("gx-client-".length))});})());
 });
 self.addEventListener("fetch",event=>{
  const request=event.request;if(request.method!=="GET")return;const url=new URL(request.url);
