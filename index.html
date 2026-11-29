@@ -538,5 +538,10 @@
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
+<script>
+if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+ window.addEventListener("load",()=>{if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(()=>navigator.serviceWorker.ready).then(reg=>{const w=reg.active||navigator.serviceWorker.controller;if(w){w.postMessage({type:"PREPARE_SHELL",id:"launcher-shell"});w.postMessage({type:"PRECACHE_MONACO",id:"launcher-monaco"});}}).catch(e=>console.warn("GX offline setup:",e)));
+}
+</script>
 </body>
 </html>

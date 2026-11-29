@@ -1,8 +1,10 @@
 import {GitHubAPI} from "./github-api.js";
+import {unzip,zipFiles} from "./zip-utils.js";
 import {loadMonaco, getEditor, setEditorFile, inferLanguage} from "./editor.js";
 import {initTerminal, log, runSnippet} from "./terminal.js";
+import {vaultExists,createVault,unlockVault,lockVault,isVaultUnlocked,saveVaultToken,listVaultTokens,readVaultToken,deleteVaultToken,clearVault,exportVaultBackup,importVaultBackup} from "./token-vault.js";
 const $ = id => document.getElementById(id);
-let api = null, user = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
+let api = null, user = null, activeToken = null, repositories = [], selectedRepo = null, currentFile = null, currentSha = null, dirty = false;
 const connectDialog = $("connect-dialog"), commitDialog = $("commit-dialog");
 function setNetwork() {
   const online = navigator.onLine; $("network-state").className = "status-dot " + (online ? "online" : "offline");
@@ -23,7 +25,7 @@ async function connect() {
   $("connect-submit").disabled=true; $("connect-error").textContent="Checking token…";
   try {
     const candidate=new GitHubAPI(token); const me=await candidate.me();
-    api=candidate; user=me; $("github-token").value=""; connectDialog.close();
+    api=candidate; activeToken=token; user=me; $("github-token").value=""; connectDialog.close();
     $("connect-open").textContent=me.login; $("overview-connection").textContent=me.login;
     log("Connected as @"+me.login,"success"); await loadRepos(); view("repositories");
   } catch(e) { $("connect-error").textContent=e.message; }
@@ -56,13 +58,13 @@ async function browseRepo(repo){
   if(!api)return;selectedRepo=repo;view("repositories");
   let panel=document.getElementById("file-browser");if(!panel){panel=document.createElement("div");panel.id="file-browser";panel.className="file-tree";$("repo-list").after(panel);}
   panel.textContent="Loading "+repo.full_name+"…";
-  try{const items=await api.contents(repo.owner.login,repo.name,"",repo.default_branch);panel.replaceChildren();
+  try{const items=await api.contents(repo.owner.login,repo.name,"",repo.default_branch);panel.replaceChildren();const exportZip=document.createElement("button");exportZip.className="button secondary small";exportZip.textContent="Export repository as ZIP";exportZip.onclick=()=>exportFolder(repo,"").catch(e=>log(e.message,"error"));panel.append(exportZip);
     const heading=document.createElement("div");heading.className="file-row";heading.innerHTML="<b>📁 "+repo.full_name+"</b><small>"+repo.default_branch+"</small>";panel.append(heading);
     for(const item of items){const row=document.createElement("div");row.className="file-row";row.style.paddingLeft="18px";const label=document.createElement("span");label.textContent=(item.type==="dir"?"📁 ":"📄 ")+item.name;const meta=document.createElement("small");meta.textContent=item.type==="dir"?"Folder":formatSize(item.size);row.append(label,meta);row.addEventListener("click",()=>item.type==="dir"?browseFolder(repo,item.path,panel):openFile(repo,item.path));panel.append(row);}
   }catch(e){panel.textContent=e.message;log(e.message,"error");}
 }
 async function browseFolder(repo,path,panel){
-  try{const items=await api.contents(repo.owner.login,repo.name,path,repo.default_branch);panel.replaceChildren();const back=document.createElement("button");back.className="button subtle small";back.textContent="← Repository root";back.onclick=()=>browseRepo(repo);panel.append(back);
+  try{const items=await api.contents(repo.owner.login,repo.name,path,repo.default_branch);panel.replaceChildren();const exportZip=document.createElement("button");exportZip.className="button secondary small";exportZip.textContent="Export this folder as ZIP";exportZip.onclick=()=>exportFolder(repo,path).catch(e=>log(e.message,"error"));panel.append(exportZip);const back=document.createElement("button");back.className="button subtle small";back.textContent="← Repository root";back.onclick=()=>browseRepo(repo);panel.append(back);
     for(const item of items){const row=document.createElement("div");row.className="file-row";const label=document.createElement("span");label.textContent=(item.type==="dir"?"📁 ":"📄 ")+item.name;row.append(label);row.onclick=()=>item.type==="dir"?browseFolder(repo,item.path,panel):openFile(repo,item.path);panel.append(row);}
   }catch(e){panel.textContent=e.message;}
 }
@@ -83,6 +85,36 @@ $("commit-form").addEventListener("submit",async e=>{
 });
 $("run-snippet").addEventListener("click",()=>runSnippet($("console-input").value));$("console-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runSnippet(e.target.value);}});
 initTerminal($("console-output"));
+function downloadBlob(name,blob){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
+function cleanRepoPath(p){p=String(p).split(String.fromCharCode(92)).join("/");while(p.startsWith("/"))p=p.slice(1);const parts=p.split("/");if(!p||parts.some(x=>!x||x==="."||x===".."))throw Error("Invalid repository path.");return parts.join("/");}
+async function uploadBatch(files){if(!api||!selectedRepo)throw Error("Connect GitHub and select a repository first.");const rootInput=prompt("Destination folder in the repository (leave blank for root):","");if(rootInput===null)return;const root=rootInput.split("/").filter(Boolean).join("/");if(root)cleanRepoPath(root);let done=0;for(const file of files){const relative=file.relativePath||file.webkitRelativePath||file.name;const suggested=[root,relative].filter(Boolean).join("/");const target=prompt("Confirm or rename this file before upload:",suggested);if(target===null)continue;const path=cleanRepoPath(target);try{log("Uploading "+path+" ("+(file.size/1048576).toFixed(2)+" MiB)…","muted");await api.saveBinary(selectedRepo.owner.login,selectedRepo.name,path,file,"Upload "+path,selectedRepo.default_branch);done++;log("Uploaded "+path,"success");}catch(e){log("Upload failed for "+path+": "+e.message,"error");if(!confirm("Continue with the remaining files?"))break;}}log("Upload finished: "+done+" file(s) committed.","success");if(selectedRepo)browseRepo(selectedRepo);}
+$("upload-files").onclick=()=>$("file-picker").click();$("upload-folder").onclick=()=>$("folder-picker").click();$("upload-zip").onclick=()=>$("zip-picker").click();
+$("file-picker").onchange=e=>uploadBatch([...e.target.files]).catch(x=>log(x.message,"error")).finally(()=>e.target.value="");
+$("folder-picker").onchange=e=>uploadBatch([...e.target.files]).catch(x=>log(x.message,"error")).finally(()=>e.target.value="");
+$("zip-picker").onchange=async e=>{try{const file=e.target.files[0];if(!file)return;const entries=await unzip(file);const files=entries.map(x=>({name:x.name.split("/").pop(),relativePath:x.name,size:x.blob.size,arrayBuffer:()=>x.blob.arrayBuffer()}));await uploadBatch(files);}catch(x){log("ZIP import: "+x.message,"error");}finally{e.target.value="";}};
+$("download-file").onclick=async()=>{try{if(!api||!selectedRepo||!currentFile)throw Error("Open a repository file first.");const blob=await api.rawBlob(selectedRepo.owner.login,selectedRepo.name,currentFile,selectedRepo.default_branch);downloadBlob(currentFile.split("/").pop(),blob);log("Exported "+currentFile,"success");}catch(e){log(e.message,"error");}};
+window.GXToolkit=Object.freeze({
+ get connected(){return !!api;},
+ get repository(){return selectedRepo?.full_name||null;},
+ get currentFile(){return currentFile;},
+ refreshRepositories:()=>loadRepos(),
+ refreshFiles:()=>selectedRepo?browseRepo(selectedRepo):Promise.reject(new Error("No repository selected.")),
+ uploadFiles:files=>uploadBatch(Array.from(files||[])),
+ exportFolder:(path="")=>selectedRepo?exportFolder(selectedRepo,path):Promise.reject(new Error("No repository selected."))
+});
+async function exportFolder(repo,path){const all=[];let totalBytes=0;async function walk(folder){const items=await api.contents(repo.owner.login,repo.name,folder,repo.default_branch);for(const item of items){if(item.type==="dir")await walk(item.path);else if(item.type==="file"){const blob=await api.rawBlob(repo.owner.login,repo.name,item.path,repo.default_branch);totalBytes+=blob.size;if(totalBytes>500*1024*1024)throw Error("Folder ZIP export is limited to 500 MiB to protect browser memory.");all.push({name:item.path.slice(path?path.length+1:0),blob});log("Added to ZIP: "+item.path,"muted");}}}await walk(path);if(!all.length)throw Error("Folder is empty.");const archive=await zipFiles(all);downloadBlob((path.split("/").pop()||repo.name)+".zip",archive);log("Exported "+all.length+" files as ZIP.","success");}
+
+function disconnectGitHub(){api=null;activeToken=null;user=null;repositories=[];selectedRepo=null;currentFile=null;currentSha=null;$("connect-open").textContent="Connect GitHub";$("overview-connection").textContent="Not connected";$("repo-list").textContent="Connect GitHub to load repositories.";$("save-file").disabled=true;}
+async function renderVault(){const unlocked=isVaultUnlocked(),exists=await vaultExists();$("vault-state").textContent=unlocked?"Vault unlocked":"Vault locked";$("vault-create").hidden=exists;$("vault-unlock").hidden=!exists||unlocked;$("vault-lock").hidden=!unlocked;$("vault-save-current").disabled=!unlocked||!activeToken;$("vault-clear-all").disabled=!exists;const list=$("vault-list");list.replaceChildren();if(!unlocked){list.className="repo-list empty-state";list.textContent="Unlock the vault to view saved accounts.";return;}const records=await listVaultTokens();list.className=records.length?"repo-list":"repo-list empty-state";if(!records.length){list.textContent="No saved tokens yet.";return;}for(const item of records){const card=document.createElement("article");card.className="repo-card";const info=document.createElement("div"),name=document.createElement("b"),sub=document.createElement("p");name.textContent=item.label;sub.textContent="@"+item.login+" · "+new Date(item.created).toLocaleString();info.append(name,sub);const actions=document.createElement("div");actions.className="repo-actions";const use=document.createElement("button");use.className="button primary small";use.textContent="Connect";use.onclick=async()=>{try{const token=await readVaultToken(item.id),candidate=new GitHubAPI(token),me=await candidate.me();api=candidate;activeToken=token;user=me;$("connect-open").textContent=me.login;$("overview-connection").textContent=me.login;log("Connected from vault as @"+me.login,"success");await loadRepos();view("repositories");}catch(e){log(e.message,"error");alert(e.message);}};const del=document.createElement("button");del.className="button danger small";del.textContent="Delete";del.onclick=async()=>{if(confirm("Delete saved token "+item.label+"?")){await deleteVaultToken(item.id);await renderVault();}};actions.append(use,del);card.append(info,actions);list.append(card);}}
+$("vault-create").onclick=async()=>{try{await createVault($("vault-password").value);$("vault-password").value="";$("vault-message").textContent="Vault created and unlocked.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
+$("vault-unlock").onclick=async()=>{try{await unlockVault($("vault-password").value);$("vault-password").value="";$("vault-message").textContent="Vault unlocked.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
+$("vault-lock").onclick=()=>{lockVault();disconnectGitHub();$("vault-message").textContent="Vault locked and the active GitHub session disconnected.";renderVault();};
+$("vault-save-current").onclick=async()=>{try{if(!activeToken||!user)throw Error("Connect a GitHub account first.");await saveVaultToken(activeToken,user.login,$("vault-label").value.trim()||user.login);$("vault-label").value="";$("vault-message").textContent="Token encrypted and saved.";await renderVault();}catch(e){$("vault-message").textContent=e.message;}};
+$("vault-export").onclick=async()=>{try{const backup=await exportVaultBackup(),url=URL.createObjectURL(backup),a=document.createElement("a");a.href=url;a.download="gx-xk-token-vault-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);$("vault-message").textContent="Encrypted backup exported. Keep the password safe."; }catch(e){$("vault-message").textContent=e.message;}};
+$("vault-import").onclick=()=>$("vault-import-file").click();
+$("vault-import-file").onchange=async e=>{try{const file=e.target.files[0];if(!file)return;const password=prompt("Enter the password used for this encrypted vault backup:");if(password===null)return;if(await vaultExists()&&!confirm("Replace the current token vault and all saved tokens with this backup?"))return;await importVaultBackup(file,password);$("vault-message").textContent="Encrypted backup imported and unlocked.";await renderVault();}catch(err){$("vault-message").textContent=err.message;}finally{e.target.value="";}};
+$("vault-clear-all").onclick=async()=>{if(confirm("Permanently delete all saved tokens and vault metadata?")){await clearVault();disconnectGitHub();$("vault-message").textContent="All tokens cleared and the active GitHub session disconnected.";await renderVault();}};
+renderVault().catch(e=>log("Vault: "+e.message,"error"));
 window.addEventListener("error",e=>log(e.message+" ("+e.filename+":"+e.lineno+")","error"));
 window.addEventListener("unhandledrejection",e=>log("Unhandled promise rejection: "+(e.reason?.message||e.reason),"error"));
 async function setupServiceWorker(){
