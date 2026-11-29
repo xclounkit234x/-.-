@@ -3,7 +3,7 @@ const GX_SW_VERSION="3";
 const SHELL_CACHE="gx-launcher-shell-v"+GX_SW_VERSION;
 const MONACO_VERSION="0.52.2";
 const MONACO_CACHE="gx-monaco-"+MONACO_VERSION;
-const MONACO_PREFIX="/github-tools/vendor/monaco/min/vs/";
+const MONACO_PREFIX=new URL("./github-tools/vendor/monaco/min/vs/",self.registration.scope).pathname;
 const MONACO_CDN="https://cdn.jsdelivr.net/npm/monaco-editor@"+MONACO_VERSION;
 const SHELL_URLS=[
  "./index.html","./github-tools.html","./github-tools/css/app.css",
