@@ -7,7 +7,7 @@ const MONACO_PREFIX="/github-tools/vendor/monaco/min/vs/";
 const MONACO_CDN="https://cdn.jsdelivr.net/npm/monaco-editor@"+MONACO_VERSION;
 const SHELL_URLS=[
  "./index.html","./github-tools.html","./github-tools/css/app.css",
- "./github-tools/js/app.js","./github-tools/js/editor.js","./github-tools/js/github-api.js","./github-tools/js/terminal.js","./github-tools/js/token-vault.js","./github-tools/js/mod-studio.js",
+ "./github-tools/js/app.js","./github-tools/js/editor.js","./github-tools/js/github-api.js","./github-tools/js/terminal.js","./github-tools/js/token-vault.js","./github-tools/js/mod-studio.js","./github-tools/js/zip-utils.js",
  "./chat.html","./clients.html","./downloads-data.js","./downloads.html","./mods.html","./news.html",
  "./resources/clientphoto.png","./resources/clients.png","./resources/fixed2.png","./resources/icon.png","./resources/main.png",
  "./resources/mods.png","./resources/news-icon.png","./resources/otherclients.png","./script.js","./servers.html",
