@@ -82,25 +82,11 @@ export function initTerminal(element) {
   installErrorCapture();
 }
 export function log(message, kind = "muted") {
-  if (message instanceof Error) { renderArguments([message],kind); return; }
-  if (message && typeof message === "object") { renderArguments([message],kind); return; }
-  appendTextWithSecrets(safeText(message),kind);
+  renderArguments([message],kind);
 }
 export function renderArguments(args, kind = "log") {
   if (!output) return;
-  const node = document.createElement("div");
-  node.className = "gx-output-values";
-  for (const value of args) {
-    if (typeof value === "string") {
-      const line = document.createElement("div");
-      line.className = "log-line";
-      line.textContent = value;
-      node.append(line);
-    } else {
-      node.append(inspectArguments([value], kind));
-    }
-  }
-  appendNode(node,kind);
+  appendNode(inspectArguments(args,kind),kind);
 }
 
 function installErrorCapture() {
