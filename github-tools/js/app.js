@@ -92,11 +92,11 @@ const consoleInput=$("console-input"), consoleHighlight=$("console-highlight"), 
 function syncConsoleEditor(){
   if(!consoleInput||!consoleHighlight)return;
   const source=consoleInput.value;
-  consoleHighlight.replaceChildren(highlightJavaScript(source+"\\n"));
+  consoleHighlight.replaceChildren(highlightJavaScript(source+"\n"));
   consoleHighlight.scrollTop=consoleInput.scrollTop;consoleHighlight.scrollLeft=consoleInput.scrollLeft;
-  const lines=Math.max(1,source.split("\\n").length);
-  consoleGutter.textContent=Array.from({length:lines},(_,i)=>i+1).join("\\n");
-  const before=source.slice(0,consoleInput.selectionStart).split("\\n");
+  const lines=Math.max(1,source.split("\n").length);
+  consoleGutter.textContent=Array.from({length:lines},(_,i)=>i+1).join("\n");
+  const before=source.slice(0,consoleInput.selectionStart).split("\n");
   $("console-cursor").textContent="Ln "+before.length+" · Col "+(before[before.length-1].length+1);
 }
 consoleInput?.addEventListener("input",syncConsoleEditor);
