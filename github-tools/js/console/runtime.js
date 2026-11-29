@@ -111,17 +111,37 @@ function installNetworkCapture() {
     const started = performance.now(), request = args[0], init = args[1] || {};
     const url = typeof request === "string" ? request : request?.url || String(request);
     const method = init.method || request?.method || "GET";
+    const requestHeaders = Object.fromEntries(new Headers(init.headers || request?.headers || {}).entries());
+    const body = init.body;
+    const requestBody = body == null ? null : {type:typeof body,constructor:body?.constructor?.name||typeof body,size:typeof body==="string"?new Blob([body]).size:body?.size||body?.byteLength||null};
     try {
       const response = await originalFetch(...args);
-      const record = {type:"fetch", method, url, status:response.status, statusText:response.statusText, ok:response.ok, durationMs:+(performance.now()-started).toFixed(2), responseType:response.type, redirected:response.redirected, finalUrl:response.url, headers:Object.fromEntries(response.headers.entries()), time:new Date().toISOString()};
+      const responseHeaders = Object.fromEntries(response.headers.entries());
+      const record = {type:"fetch", method, url, requestHeaders, requestBody, status:response.status, statusText:response.statusText, ok:response.ok, durationMs:+(performance.now()-started).toFixed(2), responseType:response.type, redirected:response.redirected, finalUrl:response.url, responseHeaders, githubRequestId:response.headers.get("x-github-request-id"), rateLimit:{limit:response.headers.get("x-ratelimit-limit"),remaining:response.headers.get("x-ratelimit-remaining"),reset:response.headers.get("x-ratelimit-reset")}, time:new Date().toISOString()};
       network.push(record); appendNode(renderArguments([record],response.ok?"network":"error"),response.ok?"network":"error");
       return response;
     } catch(error) {
-      const record = {type:"fetch",method,url,durationMs:+(performance.now()-started).toFixed(2),error,time:new Date().toISOString()};
+      const record = {type:"fetch",method,url,requestHeaders,requestBody,durationMs:+(performance.now()-started).toFixed(2),error,time:new Date().toISOString()};
       network.push(record); appendNode(renderArguments([record],"error"),"error"); throw error;
     }
   };
 }
+  const NativeXHR = window.XMLHttpRequest;
+  if (NativeXHR && !NativeXHR.prototype.__gxObserved) {
+    const open = NativeXHR.prototype.open, send = NativeXHR.prototype.send, setHeader = NativeXHR.prototype.setRequestHeader;
+    NativeXHR.prototype.open = function(method,url,...rest){this.__gxMeta={method,url:String(url),headers:{},started:0};return open.call(this,method,url,...rest);};
+    NativeXHR.prototype.setRequestHeader = function(name,value){if(this.__gxMeta)this.__gxMeta.headers[name]=value;return setHeader.call(this,name,value);};
+    NativeXHR.prototype.send = function(body){
+      const meta=this.__gxMeta||(this.__gxMeta={method:"GET",url:"",headers:{}});meta.started=performance.now();
+      meta.body=body==null?null:{type:typeof body,constructor:body?.constructor?.name||typeof body,size:typeof body==="string"?new Blob([body]).size:body?.size||body?.byteLength||null};
+      this.addEventListener("loadend",()=>{
+        const record={type:"xhr",method:meta.method,url:meta.url,requestHeaders:meta.headers,requestBody:meta.body,status:this.status,statusText:this.statusText,ok:this.status>=200&&this.status<400,durationMs:+(performance.now()-meta.started).toFixed(2),responseType:this.responseType,responseURL:this.responseURL,responseHeaders:(()=>{try{return this.getAllResponseHeaders().trim().split(/[\\r\\n]+/).filter(Boolean).map(x=>{const i=x.indexOf(":");return [x.slice(0,i).trim(),x.slice(i+1).trim()];});}catch{return [];}})(),time:new Date().toISOString()};
+        network.push(record);appendNode(renderArguments([record],record.ok?"network":"error"),record.ok?"network":"error");
+      },{once:true});
+      return send.call(this,body);
+    };
+    Object.defineProperty(NativeXHR.prototype,"__gxObserved",{value:true});
+  }
 export function getNetworkHistory(){return network.slice();}
 export function getExecutionHistory(){return history.slice();}
 export function getErrorHistory(){return errors.slice();}
