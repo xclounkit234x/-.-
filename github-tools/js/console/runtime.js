@@ -53,7 +53,7 @@ function installNetworkCapture() {
       return response;
     } catch(error) {
       const record = {type:"fetch",method,url,requestHeaders,requestBody,durationMs:+(performance.now()-started).toFixed(2),error,time:new Date().toISOString()};
-      network.push(record); appendNode(renderArguments([record],"error"),"error"); throw error;
+      network.push(record); renderArguments([record],"error"); throw error;
     }
   };
   const NativeXHR = window.XMLHttpRequest;
