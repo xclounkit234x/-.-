@@ -116,6 +116,7 @@ let savedConsoleView=null, activeConsoleTab="console";
 function activateConsoleTab(tab){
   const button=document.querySelector('[data-console-tab="'+tab+'"]');
   if(!button)return;
+  if(activeConsoleTab===tab&&tab==="console")return;
   if(activeConsoleTab==="console"&&tab!=="console"){
     savedConsoleView=document.createDocumentFragment();
     while($("console-output").firstChild)savedConsoleView.append($("console-output").firstChild);
