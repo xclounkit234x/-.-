@@ -1,4 +1,4 @@
-import {renderArguments} from "./inspect.js";
+import {renderArguments as inspectArguments} from "./inspect.js";
 
 let output = null;
 let sequence = 0;
@@ -97,13 +97,9 @@ export function renderArguments(args, kind = "log") {
       line.textContent = value;
       node.append(line);
     } else {
-      // Inspector is DOM-only and never evaluates getters in the page UI.
-      node.append(import("./inspect.js").then);
+      node.append(inspectArguments([value], kind));
     }
   }
-  import("./inspect.js").then(({renderArguments:render})=>{
-    node.replaceChildren(render(args,kind));
-  });
   appendNode(node,kind);
 }
 
