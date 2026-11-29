@@ -175,7 +175,7 @@ export async function runSnippet(source) {
   try {
     const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
     persistentScope.console=consoleProxy;persistentScope.GXToolkit=window.GXToolkit;persistentScope.GX=window.GX;
-    const persistentInput=input.replace(/^(\\s*)(const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=/gm,"$1$3 =");
+    const persistentInput=input.replace(/^(\s*)(const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/gm,"$1$3 =");
     const execute = new AsyncFunction("scope", "with(scope){ return await (async()=>{\n"+persistentInput+"\n})() }");
     const result = await execute(scopeProxy);
     const elapsed = +(performance.now()-started).toFixed(2);
