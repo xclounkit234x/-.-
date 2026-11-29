@@ -137,6 +137,7 @@ function installNetworkCapture() {
   };
 }
 export function getNetworkHistory(){return network.slice();}
+export function getExecutionHistory(){return history.slice();}
 export function getErrorHistory(){return errors.slice();}
 export function clearConsole(){if(output)output.replaceChildren();}
 export async function runSnippet(source) {
