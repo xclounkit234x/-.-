@@ -125,4 +125,35 @@ export function renderArguments(args, kind = "log") {
   wrap.className = "gx-output-values " + kind;
   for (const value of args) wrap.append(renderValue(value));
   return wrap;
+}function appendSensitivePreview(host, value) {
+  const pattern = /gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|Bearer\\s+[A-Za-z0-9._~+\\/-]{12,}|(?:token|access_token|refresh_token|client_secret|api[_-]?key)\\s*[:=]\\s*["']?[A-Za-z0-9._~+\\/-]{16,}/gi;
+  const matches = [...value.matchAll(pattern)];
+  if (!matches.length) return;
+  host.textContent = "";
+  let cursor = 0;
+  for (const match of matches) {
+    if (match.index < cursor) continue;
+    host.append(document.createTextNode(value.slice(cursor,match.index)));
+    const secret = match[0];
+    const masked = document.createElement("span");
+    const short = secret.slice(0,5) + "••••••••" + secret.slice(-4);
+    masked.textContent = short;
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "gx-secret-reveal"; button.textContent = "Reveal";
+    let shown = false;
+    button.addEventListener("click",()=>{shown=!shown;masked.textContent=shown?secret:short;button.textContent=shown?"Hide":"Reveal";});
+    const wrap = document.createElement("span");
+    wrap.className = "gx-secret";
+    wrap.append(masked,button);
+    host.append(wrap);
+    cursor = match.index + secret.length;
+  }
+  host.append(document.createTextNode(value.slice(cursor)));
+}
+
+export function renderArguments(args, kind = "log") {
+  const wrap = document.createElement("div");
+  wrap.className = "gx-output-values " + kind;
+  for (const value of args) wrap.append(renderValue(value));
+  return wrap;
 }
