@@ -49,7 +49,7 @@ export function renderValue(value, options = {}) {
   const preview = document.createElement("span");
   preview.className = "gx-inspect-preview";
   preview.textContent = previewValue(value, type);
-  if (typeof value === "string") appendSensitivePreview(preview, value);
+  if (typeof value === "string") appendSensitivePreview(preview, value, label);
   head.append(name, kind, preview);
   row.append(head);
 
@@ -130,10 +130,11 @@ export function renderArguments(args, kind = "log") {
   wrap.className = "gx-output-values " + kind;
   for (const value of args) wrap.append(renderValue(value));
   return wrap;
-}function appendSensitivePreview(host, value) {
+}function appendSensitivePreview(host, value, label = "") {
   const pattern = /gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|Bearer\\s+[A-Za-z0-9._~+\\/-]{12,}|(?:token|access_token|refresh_token|client_secret|api[_-]?key)\\s*[:=]\\s*["']?[A-Za-z0-9._~+\\/-]{16,}/gi;
-  const matches = [...value.matchAll(pattern)];
-  if (!matches.length) return;
+  const keyLooksSensitive = /(?:^|[_-])(token|secret|api[_-]?key|authorization|cookie|password|credential|private[_-]?key)(?:$|[_-])/i.test(label);
+  const matches = keyLooksSensitive ? [{index:0,0:value}] : [...value.matchAll(pattern)];
+  if (!matches.length || value.length < 7) return;
   host.textContent = "";
   let cursor = 0;
   for (const match of matches) {
@@ -149,7 +150,9 @@ export function renderArguments(args, kind = "log") {
     button.addEventListener("click",()=>{shown=!shown;masked.textContent=shown?secret:short;button.textContent=shown?"Hide":"Reveal";});
     const wrap = document.createElement("span");
     wrap.className = "gx-secret";
-    wrap.append(masked,button);
+    wrap.title = "Sensitive value detected";
+    const warning = document.createElement("span"); warning.className="gx-secret-warning"; warning.textContent="sensitive";
+    wrap.append(warning,masked,button);
     host.append(wrap);
     cursor = match.index + secret.length;
   }
