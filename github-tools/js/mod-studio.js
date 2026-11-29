@@ -25,7 +25,7 @@ $("mod-studio-new").onclick=()=>{selected="";$("mod-studio-rename").value=prompt
 $("mod-studio-save").onclick=()=>save().catch(e=>log(e.message,true));
 $("mod-studio-delete").onclick=async()=>{if(!selected||!confirm("Delete "+selected+" from the Mod Studio?"))return;await studioDel(selected);const name=selected.split("/").pop();await remove("mods/"+name);await deactivate(name);selected="";$("mod-studio-editor").value="";await refresh();};
 $("mod-studio-export").onclick=async()=>{if(!selected)throw Error("Choose a file first.");const f=(await studioAll()).find(x=>x.path===selected);const blob=f?.blob||await read("mods/"+selected.split("/").pop());if(!blob)throw Error("File not found.");download(selected.split("/").pop(),blob);};
-$("mod-studio-upload").onchange=e=>importFiles([...e.target.files]).catch(x=>log(x.message,true));
+$("mod-studio-upload").onchange=e=>importFiles([...e.target.files]).catch(x=>log(x.message,true));\n$("mod-studio-folder").onchange=e=>importFiles([...e.target.files]).catch(x=>log(x.message,true));
 $("mod-studio-zip").onchange=e=>{const f=e.target.files[0];if(f)extractZip(f).catch(x=>log(x.message,true));};
 $("mod-studio-rename").addEventListener("change",()=>{if(selected)status("Rename pending — save to apply.");});
 })();
