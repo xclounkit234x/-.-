@@ -23,6 +23,15 @@ export function renderArguments(args, kind = "log") {
   appendNode(inspectArguments(args,kind),kind);
 }
 
+function appendNode(node, kind = "log") {
+  if (!node) return;
+  const target = groupStack.length ? groupStack[groupStack.length - 1] : output;
+  if (!target) return;
+  if (node.classList && kind) node.dataset.outputKind = kind;
+  target.append(node);
+  if (target === output) output.scrollTop = output.scrollHeight;
+}
+
 function installErrorCapture() {
   if (window.__gxConsoleErrorsInstalled) return;
   window.__gxConsoleErrorsInstalled = true;
