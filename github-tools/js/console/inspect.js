@@ -167,9 +167,4 @@ export function renderArguments(args, kind = "log") {
   host.append(document.createTextNode(value.slice(cursor)));
 }
 
-export function renderArguments(args, kind = "log") {
-  const wrap = document.createElement("div");
-  wrap.className = "gx-output-values " + kind;
-  for (const value of args) wrap.append(renderValue(value));
-  return wrap;
-}
+
