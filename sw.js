@@ -1,5 +1,5 @@
 /* GX Launcher service worker — shell + offline clients + complete Monaco AMD bundle cache */
-const GX_SW_VERSION="6";
+const GX_SW_VERSION="7";
 const SHELL_CACHE="gx-launcher-shell-v"+GX_SW_VERSION;
 const MONACO_VERSION="0.52.2";
 const MONACO_CACHE="gx-monaco-"+MONACO_VERSION;
