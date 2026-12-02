@@ -92,6 +92,9 @@
     .sponsored-stats small { color:var(--text-dim); font:8px var(--mono); letter-spacing:.1em; }
     .sponsored-stats b { color:var(--accent); font:bold 13px var(--mono); }
     .sponsored-ping { color:var(--text-dim); font:10px var(--mono); }
+    .sponsored-card-kryptic { border-left-color:var(--accent); }
+    .sponsored-join { border:1px solid var(--accent); background:var(--accent-dim); color:#fff; padding:6px 10px; cursor:pointer; font:bold 10px var(--mono); letter-spacing:.08em; }
+    .sponsored-join:hover { background:var(--accent); }
     @media (max-width:760px) { .sponsored-grid { grid-template-columns:1fr; } }
     @media (min-width:761px) and (max-width:1050px) { .sponsored-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
@@ -436,6 +439,11 @@
             <div class="sponsored-card-head"><span class="sponsored-icon">🍩</span><div class="sponsored-server-name">DonutSMP</div><span class="sponsored-checking">Added</span></div>
             <button class="sponsored-address" type="button" data-copy-server="wss://donut.bagelsmp.org/">wss://donut.bagelsmp.org/</button>
             <div class="sponsored-stats"><span><small>PLAYER COUNT</small><b>—</b></span><span class="sponsored-ping">— ms</span></div>
+          </article>
+          <article class="sponsored-card sponsored-card-kryptic">
+            <div class="sponsored-card-head"><span class="sponsored-icon">🚀</span><div class="sponsored-server-name">KrypticMC</div><span class="sponsored-checking">Featured</span></div>
+            <button class="sponsored-address" type="button" data-copy-server="wss://play.krypticmc.net/">wss://play.krypticmc.net/</button>
+            <div class="sponsored-stats"><span><small>SERVER</small><b>KrypticMC</b></span><button class="sponsored-join" type="button" data-copy-server="wss://play.krypticmc.net/" aria-label="Copy KrypticMC server address">Join ↗</button></div>
           </article>
         </div>
       </section>
