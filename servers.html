@@ -71,14 +71,7 @@
     }
     .refresh-btn:hover { background: var(--accent); }
 
-    .sponsored-section { padding:16px 16px 4px; border-bottom:1px solid var(--border); background:var(--bg); }
-    .sponsored-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
-    .sponsored-kicker { color:var(--text-dim); font:9px var(--mono); letter-spacing:.16em; }
-    .sponsored-heading h2 { margin:3px 0 0; color:var(--text-bright,#fff); font:bold 15px var(--mono); }
-    .sponsored-view-all { color:var(--accent); font:10px var(--mono); text-decoration:none; white-space:nowrap; }
-    .sponsored-view-all:hover { text-decoration:underline; }
-    .sponsored-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding-bottom:14px; }
-    .sponsored-card { min-width:0; box-sizing:border-box; padding:11px 12px; background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--accent); }
+    .sponsored-card { width:calc(50% - 5px); min-width:0; box-sizing:border-box; padding:11px 12px; background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--accent); }
     .sponsored-card-head { display:flex; align-items:center; gap:8px; min-width:0; }
     .sponsored-icon { font-size:22px; line-height:1; }
     .sponsored-server-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-bright,#fff); font:bold 12px var(--mono); }
@@ -92,12 +85,6 @@
     .sponsored-stats small { color:var(--text-dim); font:8px var(--mono); letter-spacing:.1em; }
     .sponsored-stats b { color:var(--accent); font:bold 13px var(--mono); }
     .sponsored-ping { color:var(--text-dim); font:10px var(--mono); }
-    .sponsored-card-kryptic { border-left-color:var(--accent); }
-    .sponsored-join { border:1px solid var(--accent); background:var(--accent-dim); color:#fff; padding:6px 10px; cursor:pointer; font:bold 10px var(--mono); letter-spacing:.08em; }
-    .sponsored-join:hover { background:var(--accent); }
-    @media (max-width:760px) { .sponsored-grid { grid-template-columns:1fr; } }
-    @media (min-width:761px) and (max-width:1050px) { .sponsored-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-
     /* Server grid */
     .servers-content {
       flex: 1;
@@ -419,35 +406,28 @@
         </div>
       </div>
 
-      <section class="sponsored-section" aria-labelledby="sponsored-title">
-        <div class="sponsored-heading">
-          <div><div class="sponsored-kicker">FEATURED NETWORKS</div><h2 id="sponsored-title">Sponsored Servers</h2></div>
-          <a class="sponsored-view-all" href="#serverGrid">View all <span aria-hidden="true">→</span></a>
-        </div>
-        <div class="sponsored-grid">
-          <article class="sponsored-card">
-            <div class="sponsored-card-head"><span class="sponsored-icon">🦅</span><div class="sponsored-server-name">EaglerHost</div><span class="sponsored-online">Online</span></div>
-            <button class="sponsored-address" type="button" data-copy-server="wss://eagler.host/">wss://eagler.host/</button>
-            <div class="sponsored-stats"><span><small>ONLINE</small><b>0/0</b></span><span class="sponsored-ping">108ms</span></div>
-          </article>
-          <article class="sponsored-card">
-            <div class="sponsored-card-head"><span class="sponsored-icon">🥯</span><div class="sponsored-server-name">BagelSMP</div><span class="sponsored-online">Online</span></div>
-            <button class="sponsored-address" type="button" data-copy-server="wss://dev.bagelsmp.com/">wss://dev.bagelsmp.com/</button>
-            <div class="sponsored-stats"><span><small>ONLINE</small><b>1454/35000</b></span><span class="sponsored-ping">95ms</span></div>
-          </article>
-          <article class="sponsored-card">
-            <div class="sponsored-card-head"><span class="sponsored-icon">🍩</span><div class="sponsored-server-name">DonutSMP</div><span class="sponsored-checking">Added</span></div>
-            <button class="sponsored-address" type="button" data-copy-server="wss://donut.bagelsmp.org/">wss://donut.bagelsmp.org/</button>
-            <div class="sponsored-stats"><span><small>PLAYER COUNT</small><b>—</b></span><span class="sponsored-ping">— ms</span></div>
-          </article>
-          <article class="sponsored-card sponsored-card-kryptic">
-            <div class="sponsored-card-head"><span class="sponsored-icon">🚀</span><div class="sponsored-server-name">KrypticMC</div><span class="sponsored-checking">Featured</span></div>
-            <button class="sponsored-address" type="button" data-copy-server="wss://play.krypticmc.net/">wss://play.krypticmc.net/</button>
-            <div class="sponsored-stats"><span><small>SERVER</small><b>KrypticMC</b></span><button class="sponsored-join" type="button" data-copy-server="wss://play.krypticmc.net/" aria-label="Copy KrypticMC server address">Join ↗</button></div>
-          </article>
-        </div>
-      </section>
-      <div class="servers-content" id="serverGrid"></div>
+      <div class="servers-content" id="serverGrid">
+        <article class="sponsored-card">
+                    <div class="sponsored-card-head"><span class="sponsored-icon">🦅</span><div class="sponsored-server-name">EaglerHost</div><span class="sponsored-online">Online</span></div>
+                    <button class="sponsored-address" type="button" data-copy-server="wss://eagler.host/">wss://eagler.host/</button>
+                    <div class="sponsored-stats"><span><small>ONLINE</small><b>0/0</b></span><span class="sponsored-ping">108ms</span></div>
+                  </article>
+        <article class="sponsored-card">
+                    <div class="sponsored-card-head"><span class="sponsored-icon">🥯</span><div class="sponsored-server-name">BagelSMP</div><span class="sponsored-online">Online</span></div>
+                    <button class="sponsored-address" type="button" data-copy-server="wss://dev.bagelsmp.com/">wss://dev.bagelsmp.com/</button>
+                    <div class="sponsored-stats"><span><small>ONLINE</small><b>1454/35000</b></span><span class="sponsored-ping">95ms</span></div>
+                  </article>
+        <article class="sponsored-card">
+                    <div class="sponsored-card-head"><span class="sponsored-icon">🍩</span><div class="sponsored-server-name">DonutSMP</div><span class="sponsored-checking">Added</span></div>
+                    <button class="sponsored-address" type="button" data-copy-server="wss://donut.bagelsmp.org/">wss://donut.bagelsmp.org/</button>
+                    <div class="sponsored-stats"><span><small>PLAYER COUNT</small><b>—</b></span><span class="sponsored-ping">— ms</span></div>
+                  </article>
+        <article class="sponsored-card">
+                    <div class="sponsored-card-head"><span class="sponsored-icon">🚀</span><div class="sponsored-server-name">KrypticMC</div><span class="sponsored-checking">Featured</span></div>
+                    <button class="sponsored-address" type="button" data-copy-server="wss://play.krypticmc.net/">wss://play.krypticmc.net/</button>
+                    <div class="sponsored-stats"><span><small>SERVER</small><b>KrypticMC</b></span><span class="sponsored-ping">JOIN · COPY ADDRESS</span></div>
+                  </article>
+      </div>
 
       <div class="bottom-bar">
         <div class="status-line" id="status-line">SERVERS</div>
